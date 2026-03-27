@@ -19,6 +19,7 @@ import {
 import { GroupQueue } from './group-queue.js';
 import { resolveGroupFolderPath } from './group-folder.js';
 import { logger } from './logger.js';
+import { writeStatus } from './status.js';
 import { RegisteredGroup, ScheduledTask } from './types.js';
 
 /**
@@ -107,6 +108,14 @@ async function runTask(
     { taskId: task.id, group: task.group_folder },
     'Running scheduled task',
   );
+
+  writeStatus({
+    last_task: task.id,
+    status: 'running',
+    output: null,
+    timestamp: new Date().toISOString(),
+    errors: null,
+  });
 
   const groups = deps.registeredGroups();
   const group = Object.values(groups).find(
@@ -227,6 +236,14 @@ async function runTask(
     status: error ? 'error' : 'success',
     result,
     error,
+  });
+
+  writeStatus({
+    last_task: task.id,
+    status: error ? 'error' : 'complete',
+    output: result,
+    timestamp: new Date().toISOString(),
+    errors: error,
   });
 
   const nextRun = computeNextRun(task);
