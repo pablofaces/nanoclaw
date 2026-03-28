@@ -520,10 +520,29 @@ export function getSession(groupFolder: string): string | undefined {
   return row?.session_id;
 }
 
-export function setSession(groupFolder: string, sessionId: string): void {
-  db.prepare(
-    'INSERT OR REPLACE INTO sessions (group_folder, session_id) VALUES (?, ?)',
-  ).run(groupFolder, sessionId);
+export function setSession(
+  groupFolder: string,
+  sessionId: string | null,
+): void {
+  if (sessionId === null) {
+    db.prepare('DELETE FROM sessions WHERE group_folder = ?').run(groupFolder);
+  } else {
+    db.prepare(
+      'INSERT OR REPLACE INTO sessions (group_folder, session_id) VALUES (?, ?)',
+    ).run(groupFolder, sessionId);
+  }
+}
+
+export function countMessagesInChat(
+  chatJid: string,
+  sinceTimestamp: string,
+): number {
+  const row = db
+    .prepare(
+      'SELECT COUNT(*) as count FROM messages WHERE chat_jid = ? AND timestamp > ?',
+    )
+    .get(chatJid, sinceTimestamp) as { count: number };
+  return row?.count ?? 0;
 }
 
 export function getAllSessions(): Record<string, string> {

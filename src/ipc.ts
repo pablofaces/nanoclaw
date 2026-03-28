@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { spawn } from 'child_process';
 
 import { CronExpressionParser } from 'cron-parser';
 
@@ -9,6 +10,73 @@ import { createTask, deleteTask, getTaskById, updateTask } from './db.js';
 import { isValidGroupFolder } from './group-folder.js';
 import { logger } from './logger.js';
 import { RegisteredGroup } from './types.js';
+
+// Commands Kai is allowed to run on the host via host_command IPC.
+// Each entry is an array of exact arg prefixes. The command is allowed if
+// args[0..prefix.length-1] all match (remaining args are passed through).
+const HOST_COMMAND_ALLOWLIST: string[][] = [
+  ['supabase', 'start'],
+  ['supabase', 'stop'],
+  ['supabase', 'status'],
+  ['supabase', 'db', 'diff'],
+  ['supabase', 'db', 'push'],
+  ['supabase', 'functions', 'deploy'],
+];
+
+// Named aliases — single-word shortcuts that expand to a full command.
+const HOST_COMMAND_ALIASES: Record<string, string[]> = {
+  'sync-cursor-plan': [
+    'cp',
+    '/Users/office/projects/everboarding/nanoclaw/groups/telegram_ooh-os-group/nanoclaw/cursor-dev-plan.json',
+    '/Users/office/projects/everboarding/nanoclaw/cursor-dev-plan.json',
+  ],
+};
+
+function resolveHostCommand(args: string[]): string[] {
+  if (args.length === 1 && args[0] in HOST_COMMAND_ALIASES) {
+    return HOST_COMMAND_ALIASES[args[0]];
+  }
+  return args;
+}
+
+function isHostCommandAllowed(args: string[]): boolean {
+  if (args.length === 1 && args[0] in HOST_COMMAND_ALIASES) return true;
+  return HOST_COMMAND_ALLOWLIST.some((prefix) =>
+    prefix.every((p, i) => args[i] === p),
+  );
+}
+
+function runHostCommand(
+  args: string[],
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    const proc = spawn(args[0], args.slice(1), { env: process.env });
+    let stdout = '';
+    let stderr = '';
+    proc.stdout.on('data', (d: Buffer) => {
+      stdout += d.toString();
+    });
+    proc.stderr.on('data', (d: Buffer) => {
+      stderr += d.toString();
+    });
+    const timer = setTimeout(() => {
+      proc.kill();
+      resolve({
+        exitCode: -1,
+        stdout,
+        stderr: stderr + '\n[timeout after 120s]',
+      });
+    }, 120_000);
+    proc.on('close', (code) => {
+      clearTimeout(timer);
+      resolve({ exitCode: code ?? -1, stdout, stderr });
+    });
+    proc.on('error', (err) => {
+      clearTimeout(timer);
+      resolve({ exitCode: -1, stdout, stderr: err.message });
+    });
+  });
+}
 
 export interface IpcDeps {
   sendMessage: (jid: string, text: string) => Promise<void>;
@@ -172,6 +240,9 @@ export async function processTaskIpc(
     trigger?: string;
     requiresTrigger?: boolean;
     containerConfig?: RegisteredGroup['containerConfig'];
+    // For host_command
+    requestId?: string;
+    command?: string;
   },
   sourceGroup: string, // Verified identity from IPC directory
   isMain: boolean, // Verified from directory path
@@ -454,6 +525,58 @@ export async function processTaskIpc(
         );
       }
       break;
+
+    case 'host_command': {
+      if (!data.requestId || !data.command) {
+        logger.warn(
+          { sourceGroup },
+          'host_command missing requestId or command',
+        );
+        break;
+      }
+
+      const responseDir = path.join(DATA_DIR, 'ipc', sourceGroup, 'responses');
+      fs.mkdirSync(responseDir, { recursive: true });
+      const responseFile = path.join(responseDir, `${data.requestId}.json`);
+
+      // Parse command string — simple word split respecting quoted segments
+      const args =
+        data.command
+          .match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g)
+          ?.map((a) => a.replace(/^["']|["']$/g, '')) ?? [];
+
+      if (args.length === 0 || !isHostCommandAllowed(args)) {
+        logger.warn(
+          { command: data.command, sourceGroup },
+          'host_command rejected: not in allowlist',
+        );
+        fs.writeFileSync(
+          responseFile,
+          JSON.stringify({
+            exitCode: 1,
+            stdout: '',
+            stderr: `Command not allowed: ${data.command}`,
+          }),
+        );
+        break;
+      }
+
+      const resolvedArgs = resolveHostCommand(args);
+
+      logger.info(
+        { command: data.command, sourceGroup },
+        'Executing host command',
+      );
+
+      const result = await runHostCommand(resolvedArgs);
+      fs.writeFileSync(responseFile, JSON.stringify(result));
+
+      logger.info(
+        { command: data.command, exitCode: result.exitCode, sourceGroup },
+        'Host command complete',
+      );
+      break;
+    }
 
     default:
       logger.warn({ type: data.type }, 'Unknown IPC task type');

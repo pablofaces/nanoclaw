@@ -74,7 +74,7 @@ function buildVolumeMounts(
     mounts.push({
       hostPath: projectRoot,
       containerPath: '/workspace/project',
-      readonly: true,
+      readonly: false,
     });
 
     // Shadow .env so the agent cannot read secrets from the mounted project root.
@@ -124,11 +124,37 @@ function buildVolumeMounts(
   );
   fs.mkdirSync(groupSessionsDir, { recursive: true });
   const settingsFile = path.join(groupSessionsDir, 'settings.json');
+  // Load host MCP servers to inject into container settings
+  let hostMcpServers: Record<string, unknown> = {};
+  try {
+    const hostSettingsPath = path.join(
+      process.env.HOME || '',
+      '.claude',
+      'settings.json',
+    );
+    const hostSettings = JSON.parse(fs.readFileSync(hostSettingsPath, 'utf-8'));
+    hostMcpServers = hostSettings.mcpServers || {};
+  } catch {
+    // No host settings or no mcpServers — container runs without MCP
+  }
+  const CONTAINER_ALLOWED_PERMISSIONS = [
+    'Bash(*)',
+    'Read(*)',
+    'Write(*)',
+    'Edit(*)',
+    'Glob(*)',
+    'Grep(*)',
+    'WebFetch(*)',
+    'WebSearch(*)',
+    'mcp__nanoclaw__*',
+  ];
+
   if (!fs.existsSync(settingsFile)) {
     fs.writeFileSync(
       settingsFile,
       JSON.stringify(
         {
+          permissions: { allow: CONTAINER_ALLOWED_PERMISSIONS },
           env: {
             // Enable agent swarms (subagent orchestration)
             // https://code.claude.com/docs/en/agent-teams#orchestrate-teams-of-claude-code-sessions
@@ -140,11 +166,25 @@ function buildVolumeMounts(
             // https://code.claude.com/docs/en/memory#manage-auto-memory
             CLAUDE_CODE_DISABLE_AUTO_MEMORY: '0',
           },
+          ...(Object.keys(hostMcpServers).length > 0 && {
+            mcpServers: hostMcpServers,
+          }),
         },
         null,
         2,
       ) + '\n',
     );
+  } else {
+    // Settings file already exists — sync mcpServers and permissions from current config
+    try {
+      const existing = JSON.parse(fs.readFileSync(settingsFile, 'utf-8'));
+      if (Object.keys(hostMcpServers).length > 0)
+        existing.mcpServers = hostMcpServers;
+      existing.permissions = { allow: CONTAINER_ALLOWED_PERMISSIONS };
+      fs.writeFileSync(settingsFile, JSON.stringify(existing, null, 2) + '\n');
+    } catch {
+      // Best-effort sync — non-fatal
+    }
   }
 
   // Sync skills from container/skills/ into each group's .claude/skills/
@@ -200,6 +240,16 @@ function buildVolumeMounts(
     readonly: false,
   });
 
+  // Mount host gh CLI config read-only so `gh` commands are authenticated inside the container
+  const ghConfigDir = path.join(process.env.HOME || '', '.config', 'gh');
+  if (fs.existsSync(ghConfigDir)) {
+    mounts.push({
+      hostPath: ghConfigDir,
+      containerPath: '/home/node/.config/gh',
+      readonly: true,
+    });
+  }
+
   // Additional mounts validated against external allowlist (tamper-proof from containers)
   if (group.containerConfig?.additionalMounts) {
     const validatedMounts = validateAdditionalMounts(
@@ -217,11 +267,19 @@ async function buildContainerArgs(
   mounts: VolumeMount[],
   containerName: string,
   agentIdentifier?: string,
+  extraEnv?: Record<string, string>,
 ): Promise<string[]> {
   const args: string[] = ['run', '-i', '--rm', '--name', containerName];
 
   // Pass host timezone so container's local time matches the user's
   args.push('-e', `TZ=${TIMEZONE}`);
+
+  // Inject extra env vars (e.g. GitHub token)
+  if (extraEnv) {
+    for (const [key, value] of Object.entries(extraEnv)) {
+      args.push('-e', `${key}=${value}`);
+    }
+  }
 
   // OneCLI gateway handles credential injection — containers never see real secrets.
   // The gateway intercepts HTTPS traffic and injects API keys or OAuth tokens.
@@ -232,7 +290,10 @@ async function buildContainerArgs(
   if (onecliApplied) {
     logger.info({ containerName }, 'OneCLI gateway config applied');
   } else {
-    logger.warn({ containerName }, 'OneCLI gateway not reachable — container will have no credentials');
+    logger.warn(
+      { containerName },
+      'OneCLI gateway not reachable — container will have no credentials',
+    );
   }
 
   // Runtime-specific args for host gateway resolution
@@ -279,7 +340,95 @@ export async function runContainerAgent(
   const agentIdentifier = input.isMain
     ? undefined
     : group.folder.toLowerCase().replace(/_/g, '-');
-  const containerArgs = await buildContainerArgs(mounts, containerName, agentIdentifier);
+
+  // Extract credentials from host MCP settings to inject into the container
+  const extraEnv: Record<string, string> = {};
+  try {
+    const hostSettingsPath = path.join(
+      process.env.HOME || '',
+      '.claude',
+      'settings.json',
+    );
+    const hostSettings = JSON.parse(fs.readFileSync(hostSettingsPath, 'utf-8'));
+
+    // GitHub token — for gh CLI and git HTTPS
+    const githubToken =
+      hostSettings.mcpServers?.github?.env?.GITHUB_PERSONAL_ACCESS_TOKEN;
+    if (githubToken) {
+      extraEnv['GH_TOKEN'] = githubToken;
+      extraEnv['GITHUB_TOKEN'] = githubToken;
+    }
+
+    // Supabase access token — for supabase CLI (supabase link, functions deploy, etc.)
+    const supabaseToken =
+      hostSettings.mcpServers?.supabase?.env?.SUPABASE_ACCESS_TOKEN;
+    if (supabaseToken) {
+      extraEnv['SUPABASE_ACCESS_TOKEN'] = supabaseToken;
+    }
+
+    // Postgres connection string — for direct psql / supabase CLI db commands
+    const postgresArgs = hostSettings.mcpServers?.postgres?.args;
+    if (Array.isArray(postgresArgs)) {
+      const connStr = postgresArgs.find(
+        (a: string) => typeof a === 'string' && a.startsWith('postgresql://'),
+      );
+      if (connStr) {
+        extraEnv['DATABASE_URL'] = connStr;
+        // Also expose just the password so supabase CLI can use it
+        try {
+          const url = new URL(connStr);
+          if (url.password)
+            extraEnv['SUPABASE_DB_PASSWORD'] = decodeURIComponent(url.password);
+        } catch {
+          /* non-fatal */
+        }
+      }
+    }
+
+    // Staging Supabase access token (graceful — only if supabase-staging MCP configured)
+    const stagingSupabaseToken =
+      hostSettings.mcpServers?.['supabase-staging']?.env?.SUPABASE_ACCESS_TOKEN;
+    if (stagingSupabaseToken) {
+      extraEnv['STAGING_SUPABASE_ACCESS_TOKEN'] = stagingSupabaseToken;
+      const stagingArgs = hostSettings.mcpServers?.['supabase-staging']
+        ?.args as string[] | undefined;
+      const stagingProjectRef = stagingArgs?.find(
+        (a) => !a.startsWith('-') && a.length === 20,
+      );
+      if (stagingProjectRef)
+        extraEnv['STAGING_SUPABASE_PROJECT_REF'] = stagingProjectRef;
+    }
+
+    // Staging Postgres connection string (graceful — only if postgres-staging MCP configured)
+    const stagingPostgresArgs =
+      hostSettings.mcpServers?.['postgres-staging']?.args;
+    if (Array.isArray(stagingPostgresArgs)) {
+      const stagingConnStr = stagingPostgresArgs.find(
+        (a: string) => typeof a === 'string' && a.startsWith('postgresql://'),
+      );
+      if (stagingConnStr) {
+        extraEnv['STAGING_DATABASE_URL'] = stagingConnStr;
+        try {
+          const stagingUrl = new URL(stagingConnStr);
+          if (stagingUrl.password)
+            extraEnv['STAGING_DB_PASSWORD'] = decodeURIComponent(
+              stagingUrl.password,
+            );
+        } catch {
+          /* non-fatal */
+        }
+      }
+    }
+  } catch {
+    // Non-fatal — container will rely on gh config mount for auth
+  }
+
+  const containerArgs = await buildContainerArgs(
+    mounts,
+    containerName,
+    agentIdentifier,
+    extraEnv,
+  );
 
   logger.debug(
     {

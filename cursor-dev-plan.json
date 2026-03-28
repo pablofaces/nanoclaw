@@ -1,0 +1,307 @@
+{
+  "generated_at": "2026-03-27T18:30:00Z",
+  "generated_by": "Kai",
+  "sprint": "post-mvp-ui-gap-closure-v1",
+  "notes": "Comprehensive plan covering: (1) LC council portal signing/UX gaps, (2) Site Dev agent ops panel, (3) Analytics refresh UI, (4) CMS transcoding queue. Sources: backend-ui-gap-audit-v1.0.md + portal-audit-v1.0.md. Items ordered P0 → P1 → P2. All P0/P1 items marked ready_for_cursor — backend fully exists. Migration 20260327160601 must be applied and lc-sign-addendum deployed before UI-001 goes live.",
+  "items": [
+    {
+      "id": "UI-001",
+      "title": "AddendumSigningModal",
+      "priority": "P0",
+      "status": "ready_for_cursor",
+      "description": "In-portal modal for Mayor and Executive Secretary to sign the site addendum. Triggered by the 'Sign Now' button in SignaturePendingBanner. Shows the addendum document and Sign/Decline buttons.",
+      "nearest_component": "src/portal/councils/components/SignaturePendingBanner.tsx",
+      "target_path": "src/portal/councils/components/AddendumSigningModal.tsx",
+      "wire_in": "src/portal/councils/pages/ApplicationDetailPage.tsx",
+      "wire_in_notes": "Pass onSignNow prop to SignaturePendingBanner. onSignNow opens this modal with { siteRequestId, signatureRequestId }.",
+      "backend": {
+        "edge_function": "lc-sign-addendum",
+        "endpoint": "/functions/v1/lc-sign-addendum",
+        "request_body": {
+          "site_request_id": "string (uuid)",
+          "action": "'sign' | 'decline'",
+          "rejection_reason": "string (optional, for decline)"
+        },
+        "success_response": {
+          "ok": true,
+          "next_signer_role": "string | undefined"
+        }
+      },
+      "db_queries": [
+        {
+          "purpose": "Load document URL for the addendum",
+          "table": "site_request_documents",
+          "select": "id, file_name, storage_path, upload_status",
+          "filter": "site_request_id = siteRequestId AND document_type = 'site_addendum'",
+          "order": "created_at DESC LIMIT 1"
+        },
+        {
+          "purpose": "Get signed URL for the document",
+          "method": "supabase.storage.from('site-documents').createSignedUrl(storage_path, 300)"
+        }
+      ],
+      "component_spec": {
+        "props": {
+          "open": "boolean",
+          "onClose": "() => void",
+          "siteRequestId": "string",
+          "onSigned": "() => void"
+        },
+        "layout": "Dialog with two sections: left = PDF iframe viewer (document_url or placeholder if upload_status=pending_generation), right = sign panel with role info, sign button, decline accordion",
+        "states": ["loading", "ready", "signing", "signed", "declined", "error"],
+        "sign_action": "Call POST /functions/v1/lc-sign-addendum with { site_request_id, action: 'sign' }. On success: show checkmark, call onSigned(), close after 1500ms",
+        "decline_action": "Show textarea for reason, call POST with { site_request_id, action: 'decline', rejection_reason }",
+        "after_sign_mayor": "Show banner: 'Executive Secretary will be notified to countersign'"
+      },
+      "design_tokens": "Use Dialog, Button, Badge from @/components/ui. Loading state: Skeleton. Error: Alert variant=destructive. Signed: CheckCircle2 green. Decline: XCircle red."
+    },
+    {
+      "id": "UI-002",
+      "title": "ApplicationDetailTabs",
+      "priority": "P1",
+      "status": "ready_for_cursor",
+      "description": "Tabbed layout for the application detail page. Replace the current single-scroll layout with tabs: Overview | Documents | History | Comments",
+      "nearest_component": "src/portal/councils/pages/ApplicationDetailPage.tsx",
+      "target_path": "src/portal/councils/pages/ApplicationDetailPage.tsx",
+      "wire_in": "self",
+      "wire_in_notes": "Refactor the existing page layout. Use Tabs from @/components/ui/tabs. Default tab: Overview.",
+      "component_spec": {
+        "tabs": [
+          {
+            "value": "overview",
+            "label": "Overview",
+            "content": "All existing card content: Site Details, QuickLinks, CouncilResolutionPanel, SiteScoreSummaryCard, PlanningApplicationPanel + DnoApplicationPanel grid, AssignServiceProviderSection, AgreementSection, PlanningRevisionSection, ArchitectDetailsSection, ClosureReasonSection, ApplicationTransitionActions"
+          },
+          {
+            "value": "documents",
+            "label": "Documents",
+            "content": "Link card to /portal/councils/applications/:id/documents. Show document count badge if app has docs. Use ExternalLink icon + Button variant=outline."
+          },
+          {
+            "value": "history",
+            "label": "History",
+            "content": "ApplicationStatusTimeline component (already imported). Wrap in a Card."
+          },
+          {
+            "value": "comments",
+            "label": "Comments",
+            "content": "SiteRequestComments component (already imported as lazy). Wrap in a Card."
+          }
+        ],
+        "tab_persistence": "Persist active tab in URL searchParams key 'tab' so deep-linking works"
+      },
+      "design_tokens": "Tabs, TabsList, TabsTrigger, TabsContent from @/components/ui/tabs. No style changes to inner components."
+    },
+    {
+      "id": "UI-003",
+      "title": "MilestoneProgressBar",
+      "priority": "P1",
+      "status": "ready_for_cursor",
+      "description": "Horizontal milestone progress bar showing the 4 key lifecycle stages of a council application, with dates where milestones are reached. Shown in ApplicationDetailPage below the header.",
+      "nearest_component": "src/portal/councils/components/ApplicationStatusTimeline.tsx",
+      "target_path": "src/portal/councils/components/MilestoneProgressBar.tsx",
+      "wire_in": "src/portal/councils/pages/ApplicationDetailPage.tsx",
+      "wire_in_notes": "Add <MilestoneProgressBar app={app} /> below the SignaturePendingBanner and above the Tabs.",
+      "component_spec": {
+        "props": {
+          "app": "{ status: string, created_at: string, survey_submitted_at?: string, faces_approved_at?: string, addendum_fully_signed_at?: string }"
+        },
+        "milestones": [
+          { "key": "submitted", "label": "Submitted", "reached_at_field": "created_at", "statuses_from": ["DRAFT"] },
+          { "key": "survey_done", "label": "Survey Complete", "reached_at_field": "survey_submitted_at", "statuses_from": ["SURVEY_SUBMITTED", "SURVEY_RECEIVED", "COUNCIL_RESOLUTION", "PLANNING_SUBMITTED", "DNO_SUBMITTED", "FACES_APPROVED", "AWAITING_COUNCIL_SIGNATURE", "AWAITING_DUAL_SIGNATURE", "ACTIVE", "CLOSED"] },
+          { "key": "approved", "label": "FACES Approved", "reached_at_field": "faces_approved_at", "statuses_from": ["FACES_APPROVED", "AWAITING_COUNCIL_SIGNATURE", "AWAITING_DUAL_SIGNATURE", "ACTIVE", "CLOSED"] },
+          { "key": "signed", "label": "Addendum Signed", "reached_at_field": "addendum_fully_signed_at", "statuses_from": ["ACTIVE", "CLOSED"] }
+        ],
+        "layout": "Horizontal row of 4 steps connected by a line. Each step: circle (filled=reached, outline=pending, current=ring). Label below. Date in muted text if reached.",
+        "responsive": "On mobile: 2x2 grid or horizontal scroll"
+      },
+      "design_tokens": "Use cn(), CheckCircle2 for completed, Circle for pending. Filled color: primary. Connector line: bg-border (gray) → bg-primary (green) if reached."
+    },
+    {
+      "id": "UI-004",
+      "title": "ConsultationResponseRatesChart",
+      "priority": "P2",
+      "status": "ready_for_cursor",
+      "description": "Replace the 'coming soon' Council Response Rates section in AnalyticsDashboardPage with a real chart showing consultation body response rates across active planning applications.",
+      "nearest_component": "src/portal/councils/pages/AnalyticsDashboardPage.tsx",
+      "target_path": "src/portal/councils/pages/AnalyticsDashboardPage.tsx",
+      "wire_in": "self",
+      "wire_in_notes": "Find the 'coming soon' section and replace it with the chart. Do not change other sections.",
+      "backend": {
+        "query": {
+          "table": "lc_pa_consultation_responses",
+          "join": "lc_pa_consultation_bodies ON body_id = lc_pa_consultation_bodies.id",
+          "select": "lc_pa_consultation_bodies.name as body_name, response_status, COUNT(*) as count",
+          "group_by": "body_name, response_status",
+          "via": "supabase client — no edge function needed"
+        }
+      },
+      "component_spec": {
+        "chart_type": "Stacked horizontal bar chart using recharts BarChart (already in bundle)",
+        "x_axis": "Consultation body name",
+        "bars": [
+          { "key": "no_objection", "color": "hsl(var(--chart-2))", "label": "No Objection" },
+          { "key": "conditions", "color": "hsl(var(--chart-3))", "label": "Conditions" },
+          { "key": "objection", "color": "hsl(var(--chart-1))", "label": "Objection" },
+          { "key": "pending", "color": "hsl(var(--muted))", "label": "Pending" }
+        ],
+        "empty_state": "Card with text: 'No consultation data yet. Data appears once planning applications are submitted.'"
+      }
+    },
+    {
+      "id": "UI-005",
+      "title": "SiteDevAgentPanel",
+      "priority": "P1",
+      "status": "ready_for_cursor",
+      "description": "Ops panel surfacing all 9 SiteDevAgentAdapter capabilities as actionable buttons on the SiteRequestDetail page. Each button dispatches the corresponding agent capability and shows the result inline. This is the primary UI exposure point for all site_dev.* agents which currently have zero UI invocation.",
+      "nearest_component": "src/site-dev/components/SiteRequestDetail.tsx",
+      "target_path": "src/site-dev/components/SiteDevAgentPanel.tsx",
+      "wire_in": "src/site-dev/components/SiteRequestDetail.tsx",
+      "wire_in_notes": "Add <SiteDevAgentPanel siteRequestId={request.id} tenantId={request.platform_tenant_id} currentStatus={request.status} /> as a collapsible Card section below the transitions section. Import SiteDevAgentAdapter from '@/agents/components/SiteDevAgentAdapter'.",
+      "backend": {
+        "invocation_pattern": "Direct adapter instantiation (client-safe — adapter uses supabase client internally)",
+        "code": "import { SiteDevAgentAdapter } from '@/agents/components/SiteDevAgentAdapter'; const adapter = new SiteDevAgentAdapter(); const result = await adapter.executeAction({ id: crypto.randomUUID(), capabilityId, moduleId: 'site_dev', platformTenantId: tenantId, payload: { siteRequestId, triggeredBy: 'manual_ui' }, priority: 'normal', confidence: 1.0, triggerReason: 'Manual trigger from Site Dev ops panel', createdAt: new Date() })",
+        "capabilities": [
+          { "id": "site_dev.transition.suggest", "label": "Suggest Next Transition", "icon": "ArrowRight", "autonomy": "approval_required", "always_show": true },
+          { "id": "site_dev.sla.monitor", "label": "Check SLA Risk", "icon": "Clock", "autonomy": "silent", "always_show": true },
+          { "id": "site_dev.precheck.auto_validate", "label": "Validate Prechecks", "icon": "CheckCircle2", "autonomy": "supervised", "show_when_status": ["PRECHECKS_IN_PROGRESS"] },
+          { "id": "site_dev.precheck.prioritize", "label": "Prioritize Precheck Queue", "icon": "ListOrdered", "autonomy": "supervised", "show_when_status": ["PRECHECKS_IN_PROGRESS", "FACES_REJECTED"] },
+          { "id": "site_dev.survey.extract", "label": "Extract Survey Data", "icon": "FileSearch", "autonomy": "silent", "show_when_status": ["SURVEY_RECEIVED", "SURVEY_SUBMITTED"] },
+          { "id": "site_dev.signature.remind", "label": "Remind Signatories", "icon": "Bell", "autonomy": "supervised", "show_when_status": ["AWAITING_COUNCIL_SIGNATURE", "AWAITING_DUAL_SIGNATURE"] },
+          { "id": "site_dev.council.nudge", "label": "Nudge Council", "icon": "MessageSquare", "autonomy": "supervised", "show_when_status": ["COUNCIL_RESOLUTION", "PLANNING_SUBMITTED"] },
+          { "id": "site_dev.agreement.generate", "label": "Check Agreement Expiry", "icon": "FileText", "autonomy": "supervised", "always_show": true },
+          { "id": "site_dev.audit.enrich", "label": "Enrich Audit Record", "icon": "Database", "autonomy": "silent", "always_show": true }
+        ]
+      },
+      "component_spec": {
+        "props": {
+          "siteRequestId": "string",
+          "tenantId": "string",
+          "currentStatus": "string"
+        },
+        "layout": "Collapsible Card titled 'AI Agent Actions'. When collapsed: shows 'N actions available' badge. When expanded: grid of agent action buttons (2-column on desktop). Each button shows icon + label + autonomy badge (supervised/silent/approval_required). Buttons are status-aware — only show when `always_show=true` or `show_when_status` includes `currentStatus`.",
+        "button_states": ["idle", "running", "success", "error"],
+        "result_display": "Inline alert below the triggered button. Success: green Alert with result.data summary (e.g. 'Found 3 at-risk requests'). Error: red Alert with error.message. Auto-dismiss after 10s.",
+        "autonomy_badge_colors": {
+          "approval_required": "bg-amber-100 text-amber-800",
+          "supervised": "bg-blue-100 text-blue-800",
+          "silent": "bg-muted text-muted-foreground"
+        }
+      },
+      "design_tokens": "Card, CardHeader, CardContent, Collapsible from @/components/ui. Lucide icons: ArrowRight, Clock, CheckCircle2, ListOrdered, FileSearch, Bell, MessageSquare, FileText, Database. Button variant=outline with Loader2 spin when running."
+    },
+    {
+      "id": "UI-006",
+      "title": "AnalyticsRefreshPanel",
+      "priority": "P1",
+      "status": "ready_for_cursor",
+      "description": "Admin panel added to the main AnalyticsDashboard showing: (1) last refresh timestamps per view from ooh_analytics.refresh_log, (2) 'Refresh All' button calling analytics-refresh-all edge function. Fixes the audit gap: 'analytics-refresh-all — no UI trigger found' and 'ooh_analytics.refresh_log — no UI for data freshness'.",
+      "nearest_component": "src/pages/analytics/AnalyticsDashboard.tsx",
+      "target_path": "src/pages/analytics/AnalyticsRefreshPanel.tsx",
+      "wire_in": "src/pages/analytics/AnalyticsDashboard.tsx",
+      "wire_in_notes": "Import and render <AnalyticsRefreshPanel /> at the top of AnalyticsDashboard, before the date range picker. Wrap in a role check — only show for sales_admin or tenant_admin roles.",
+      "backend": {
+        "refresh_trigger": {
+          "edge_function": "analytics-refresh-all",
+          "invoke": "supabase.functions.invoke('analytics-refresh-all', { body: { tenant_id } })",
+          "response": "{ ok: true, refreshed_views: string[], duration_ms: number }"
+        },
+        "refresh_log_query": {
+          "table": "ooh_analytics.refresh_log",
+          "select": "view_name, refreshed_at, duration_ms, row_count, error_message",
+          "order": "refreshed_at DESC",
+          "note": "Use schema prefix: supabase.from('ooh_analytics.refresh_log') or raw query via RPC if needed"
+        }
+      },
+      "db_queries": [
+        {
+          "purpose": "Get latest refresh entry per view",
+          "sql": "SELECT DISTINCT ON (view_name) view_name, refreshed_at, duration_ms, row_count, error_message FROM ooh_analytics.refresh_log ORDER BY view_name, refreshed_at DESC",
+          "via": "supabase.rpc('get_analytics_refresh_status') if available, or direct query"
+        }
+      ],
+      "component_spec": {
+        "props": {},
+        "layout": "Compact horizontal banner Card. Left: 'Data as of [oldest_refreshed_at]' with relative time (e.g. '2h ago'). Center: small table or list of views with their last refresh time + row count. Right: 'Refresh Now' button. Below banner: if any view has error_message, show Alert variant=destructive.",
+        "states": {
+          "idle": "Shows last refresh info",
+          "refreshing": "Button shows Loader2 spin, text = 'Refreshing...'",
+          "success": "Green checkmark + 'Refreshed N views' toast notification",
+          "error": "Red alert with error message"
+        },
+        "auto_poll": "Re-query refresh_log every 30 seconds using useQuery with refetchInterval: 30000",
+        "staleness_warning": "If oldest refreshed_at > 4 hours ago, show amber Badge 'Data may be stale' next to the timestamp"
+      },
+      "design_tokens": "Card, Badge, Button, Alert from @/components/ui. RefreshCw icon (spins during refresh). Clock icon for timestamps. Use format(date, 'MMM d, HH:mm') from date-fns for timestamps."
+    },
+    {
+      "id": "UI-007",
+      "title": "CMSTranscodingQueueTable",
+      "priority": "P2",
+      "status": "ready_for_cursor",
+      "description": "Ops table showing the cms_transcoding_job queue with status, retry controls. Fixes the audit gap: 'cms-process-transcoding — no UI for queue inspection/retry' and 'ooh_cms.cms_transcoding_job — no UI for transcoding job lifecycle'. Target: new admin page in CMS section or as a tab within an existing CMS ops page.",
+      "nearest_component": "src/pages/analytics/AnalyticsDashboard.tsx",
+      "target_path": "src/cms/components/CMSTranscodingQueueTable.tsx",
+      "wire_in": "src/pages/admin/AgentCommandCenter.tsx",
+      "wire_in_notes": "Add a 'CMS Transcoding' section or tab to AgentCommandCenter. Import <CMSTranscodingQueueTable />. Only visible to cms_admin or tenant_admin role.",
+      "backend": {
+        "queue_query": {
+          "table": "ooh_cms.cms_transcoding_job",
+          "select": "id, creative_id, status, attempts, max_attempts, created_at, updated_at, output_path, error_message",
+          "order": "created_at DESC",
+          "filter_options": ["all", "pending", "processing", "completed", "failed"]
+        },
+        "retry_trigger": {
+          "edge_function": "cms-process-transcoding",
+          "invoke": "supabase.functions.invoke('cms-process-transcoding', { body: { job_id: jobId, tenant_id } })",
+          "note": "Reset job status to pending, increment attempts counter"
+        }
+      },
+      "db_queries": [
+        {
+          "purpose": "List transcoding jobs with creative name",
+          "sql": "SELECT j.*, c.file_name as creative_name FROM ooh_cms.cms_transcoding_job j LEFT JOIN ooh_cms.cms_creative c ON j.creative_id = c.id WHERE j.tenant_id = {tenant_id} ORDER BY j.created_at DESC LIMIT 50",
+          "via": "supabase query with join"
+        }
+      ],
+      "component_spec": {
+        "props": {},
+        "layout": "Card with title 'Transcoding Queue'. Filter tabs: All | Pending | Processing | Failed. Table columns: Creative Name, Status badge, Attempts/Max, Created, Last Updated, Actions (Retry button for failed/pending). Auto-refresh every 15s when any job is in 'processing' status.",
+        "status_badges": {
+          "pending": "bg-muted text-muted-foreground",
+          "processing": "bg-blue-100 text-blue-800 + Loader2 spin",
+          "completed": "bg-green-100 text-green-800",
+          "failed": "bg-destructive/10 text-destructive"
+        },
+        "retry_action": "Button variant=outline size=sm, disabled when attempts >= max_attempts. On click: call cms-process-transcoding, show toast 'Job queued for retry'.",
+        "empty_state": "Muted text: 'No transcoding jobs. Jobs appear when creatives are uploaded.'"
+      },
+      "design_tokens": "Card, Table, TableHeader, TableBody, TableRow, TableCell, Badge, Button from @/components/ui. Lucide: RefreshCw, AlertCircle, CheckCircle2, Loader2. useQuery with refetchInterval conditional on processing jobs."
+    },
+    {
+      "id": "UI-008",
+      "title": "SiteDevSLAWidget",
+      "priority": "P2",
+      "status": "ready_for_cursor",
+      "description": "Dashboard widget for the site-dev ops view showing applications at SLA risk, powered by the site_dev.sla.monitor agent. Displays count of at-risk applications grouped by status with links to the offending requests. Addresses the audit gap: 'site_dev.sla.monitor — no UI invocation found'.",
+      "nearest_component": "src/site-dev/components/SiteAssessmentDashboard.tsx",
+      "target_path": "src/site-dev/components/SiteDevSLAWidget.tsx",
+      "wire_in": "src/site-dev/components/SiteAssessmentDashboard.tsx",
+      "wire_in_notes": "Add <SiteDevSLAWidget tenantId={tenantId} /> as a summary card at the top of SiteAssessmentDashboard, alongside existing metric tiles.",
+      "backend": {
+        "agent_invocation": "Use SiteDevAgentAdapter.executeAction({ capabilityId: 'site_dev.sla.monitor', payload: {} })",
+        "response_shape": "{ atRiskCount: number, atRisk: Array<{ id: string, status: string, daysInStatus: number }> }",
+        "note": "The sla.monitor handler already queries site_requests table with per-status thresholds. No extra backend work needed."
+      },
+      "component_spec": {
+        "props": {
+          "tenantId": "string"
+        },
+        "layout": "Card with amber left border when atRiskCount > 0, else normal border. Header: 'SLA Risk' with AlertTriangle icon (amber) or CheckCircle2 (green). Body: if atRiskCount > 0, show compact table: Status | Count | Oldest (days). Each status row links to site request list filtered by that status. Footer: 'Last checked [time]' + 'Recheck' button.",
+        "auto_run": "Run the agent on mount (useEffect). Cache result for 5 minutes. Show Skeleton while loading.",
+        "grouping": "Group atRisk array by status, count per status, find max daysInStatus per group"
+      },
+      "design_tokens": "Card with className border-l-4 (amber or green). AlertTriangle from lucide-react. Badge variant=outline for status names. Link to /site-dev?status={status}. Skeleton for loading state."
+    }
+  ]
+}

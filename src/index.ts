@@ -5,12 +5,22 @@ import { OneCLI } from '@onecli-sh/sdk';
 
 import {
   ASSISTANT_NAME,
+  CHAT_TRIGGER_PATTERN,
   IDLE_TIMEOUT,
+  LOG_WATCHER_BUFFER_MS,
+  LOG_WATCHER_CHAT_JID,
+  LOG_WATCHER_COOLDOWN_MS,
+  LOG_WATCHER_MAX_LINES,
+  LOG_WATCHER_PATH,
+  LOG_WATCHER_PATTERNS,
+  MAX_SESSION_MESSAGES,
   ONECLI_URL,
   POLL_INTERVAL,
   TIMEZONE,
   TRIGGER_PATTERN,
 } from './config.js';
+import { startLogWatcher } from './log-watcher.js';
+import { isChatModeMessage, runClaudeChat } from './claude-chat.js';
 import './channels/index.js';
 import {
   getChannelFactory,
@@ -33,6 +43,7 @@ import {
   getAllTasks,
   getMessagesSince,
   getNewMessages,
+  countMessagesInChat,
   getRouterState,
   initDatabase,
   setRegisteredGroup,
@@ -232,6 +243,39 @@ async function processGroupMessages(chatJid: string): Promise<boolean> {
   };
 
   await channel.setTyping?.(chatJid, true);
+
+  // --- Chat mode: route to Claude API directly, no container ---
+  const lastMessage = missedMessages[missedMessages.length - 1];
+  if (isChatModeMessage(lastMessage.content.trim(), CHAT_TRIGGER_PATTERN)) {
+    logger.info({ group: group.name }, 'Chat mode triggered');
+    try {
+      // Accumulate streamed chunks into a buffer, send as one message
+      // (Telegram rate-limits; streaming chunks would be too noisy)
+      const { text } = await runClaudeChat({
+        chatJid,
+        groupFolder: group.folder,
+        rawMessage: lastMessage.content.trim(),
+        recentMessages: missedMessages,
+      });
+      await channel.setTyping?.(chatJid, false);
+      if (text) await channel.sendMessage(chatJid, text);
+    } catch (err) {
+      await channel.setTyping?.(chatJid, false);
+      logger.error({ group: group.name, err }, 'Chat mode error');
+      await channel.sendMessage(chatJid, '❌ Chat mode error — try again.');
+      lastAgentTimestamp[chatJid] = previousCursor;
+      saveState();
+      return false;
+    }
+    return true;
+  }
+
+  // --- Container mode: spin up agent container as normal ---
+  // Acknowledge receipt so the user knows the message was received
+  if (!group.isMain) {
+    await channel.sendMessage(chatJid, '⏳ On it…');
+  }
+
   let hadError = false;
   let outputSentToUser = false;
 
@@ -352,6 +396,28 @@ async function runAgent(
     if (output.newSessionId) {
       sessions[group.folder] = output.newSessionId;
       setSession(group.folder, output.newSessionId);
+    }
+
+    // Auto-rotate session when message count exceeds MAX_SESSION_MESSAGES.
+    // Keeps context window small and response times fast.
+    if (chatJid && sessions[group.folder]) {
+      const msgCount = countMessagesInChat(
+        chatJid,
+        lastAgentTimestamp[chatJid] || '',
+      );
+      if (msgCount >= MAX_SESSION_MESSAGES) {
+        logger.info(
+          {
+            group: group.folder,
+            chatJid,
+            msgCount,
+            limit: MAX_SESSION_MESSAGES,
+          },
+          'Session rotated — message limit reached',
+        );
+        sessions[group.folder] = undefined as unknown as string;
+        setSession(group.folder, null);
+      }
     }
 
     if (output.status === 'error') {
@@ -672,6 +738,32 @@ async function main(): Promise<void> {
     },
   });
   queue.setProcessMessagesFn(processGroupMessages);
+
+  // Log watcher — optional, enabled when LOG_WATCHER_PATH and LOG_WATCHER_CHAT_JID are set
+  if (LOG_WATCHER_PATH && LOG_WATCHER_CHAT_JID) {
+    startLogWatcher(
+      {
+        filePath: LOG_WATCHER_PATH,
+        chatJid: LOG_WATCHER_CHAT_JID,
+        patterns: LOG_WATCHER_PATTERNS,
+        cooldownMs: LOG_WATCHER_COOLDOWN_MS,
+        bufferMs: LOG_WATCHER_BUFFER_MS,
+        maxLines: LOG_WATCHER_MAX_LINES,
+      },
+      async (jid, text) => {
+        const channel = findChannel(channels, jid);
+        if (!channel) {
+          logger.warn(
+            { jid },
+            'Log watcher: no channel owns JID, cannot send alert',
+          );
+          return;
+        }
+        await channel.sendMessage(jid, text);
+      },
+    );
+  }
+
   recoverPendingMessages();
   startMessageLoop().catch((err) => {
     logger.fatal({ err }, 'Message loop crashed unexpectedly');

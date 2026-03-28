@@ -14,6 +14,7 @@ import { CronExpressionParser } from 'cron-parser';
 const IPC_DIR = '/workspace/ipc';
 const MESSAGES_DIR = path.join(IPC_DIR, 'messages');
 const TASKS_DIR = path.join(IPC_DIR, 'tasks');
+const RESPONSES_DIR = path.join(IPC_DIR, 'responses');
 
 // Context from environment variables (set by the agent runner)
 const chatJid = process.env.NANOCLAW_CHAT_JID!;
@@ -329,6 +330,67 @@ Use available_groups.json to find the JID for a group. The folder name must be c
 
     return {
       content: [{ type: 'text' as const, text: `Group "${args.name}" registered. It will start receiving messages immediately.` }],
+    };
+  },
+);
+
+server.tool(
+  'run_host_command',
+  `Run an allowlisted command on the host Mac (outside the container). Use this for commands that require Docker or host-local tools unavailable inside the container.
+
+Allowed commands:
+  supabase start              — Start the local Supabase stack (requires Docker on host)
+  supabase stop               — Stop the local Supabase stack
+  supabase status             — Check local stack status
+  supabase db diff [flags]    — Generate a migration diff against the local stack
+
+Returns stdout, stderr, and exit code. Times out after 120 seconds.`,
+  {
+    command: z.string().describe('The command to run on the host (e.g. "supabase db diff --schema public")'),
+  },
+  async (args) => {
+    const requestId = `hcmd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const responseFile = path.join(RESPONSES_DIR, `${requestId}.json`);
+
+    writeIpcFile(TASKS_DIR, {
+      type: 'host_command',
+      requestId,
+      command: args.command,
+      groupFolder,
+      timestamp: new Date().toISOString(),
+    });
+
+    // Poll for the host's response file
+    const deadline = Date.now() + 120_000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (fs.existsSync(responseFile)) {
+        try {
+          const result = JSON.parse(fs.readFileSync(responseFile, 'utf-8')) as {
+            exitCode: number;
+            stdout: string;
+            stderr: string;
+          };
+          try { fs.unlinkSync(responseFile); } catch { /* best-effort cleanup */ }
+
+          const parts: string[] = [];
+          if (result.stdout) parts.push(`stdout:\n${result.stdout}`);
+          if (result.stderr) parts.push(`stderr:\n${result.stderr}`);
+          parts.push(`exit code: ${result.exitCode}`);
+
+          return {
+            content: [{ type: 'text' as const, text: parts.join('\n\n') }],
+            isError: result.exitCode !== 0,
+          };
+        } catch {
+          // File may still be partially written — keep polling
+        }
+      }
+    }
+
+    return {
+      content: [{ type: 'text' as const, text: 'Timeout: host did not respond within 120 seconds.' }],
+      isError: true,
     };
   },
 );
