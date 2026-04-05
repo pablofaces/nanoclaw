@@ -27,9 +27,9 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 # Module statuses: CLAUDE.md §3
 
 ```
-Composite score:  7.5 / 10  (target: 9.2)
+Composite score:  7.6 / 10  (target: 9.2)
 Transactional:    7.1   Pricing:      7.8
-Programmatic:     7.2   AI & Auto:    7.8   Ops Tooling:  8.2
+Programmatic:     7.2   AI & Auto:    8.0   Ops Tooling:  8.2
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
@@ -102,7 +102,7 @@ SP-05  eventbus         [x] COMPLETE   ~2 days
 SP-06  dynascan         [ ] NOT STARTED   ~2 days
 SP-07  intelligence     [x] COMPLETE   ~5 days
 SP-08  programmatic     [x] COMPLETE   ~5 days
-SP-09  agents           [ ] NOT STARTED   ~3 days
+SP-09  agents           [x] COMPLETE   ~3 days
 SP-10  saas-ready       [ ] NOT STARTED   ~4 days
 ```
 
