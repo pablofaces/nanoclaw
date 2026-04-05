@@ -434,7 +434,7 @@ Verify:  pnpm typecheck — both adapters compile
 
 ## TASKS
 
-### T01 — Rep daily driver page [ ]
+### T01 — Rep daily driver page [x]
 ```
 File:    src/sales/src/pages/DailyDriverPage.tsx  (new)
 Route:   /sales/today
@@ -449,7 +449,7 @@ Layout: 5 count cards + unified priority-sorted action list
 Pattern: Follow PipelinePage.tsx layout approach
 ```
 
-### T02 — Yield desk page [ ]
+### T02 — Yield desk page [x]
 ```
 File:    src/sales/src/pages/YieldDeskPage.tsx  (new)
 Route:   /sales/yield
@@ -465,9 +465,9 @@ Display:
 Schema:  CLAUDE.md §16.3 (availability tables), §16.10 (revenue data)
 ```
 
-### T03 — Win/loss capture on markLost() [ ]
+### T03 — Win/loss capture on markLost() [x]
 ```
-Migration: supabase/migrations/20260408000040_sales_win_loss_event.sql
+Migration: supabase/migrations/20260409000010_sales_win_loss_event.sql
 Table:     ooh_sales.sales_win_loss_event
            id, tenant_id, proposal_id, outcome (won|lost),
            lost_to_competitor, competitor_price, client_stated_reason,
@@ -481,7 +481,7 @@ Extend:  Accept optional winLossData?: { lost_to_competitor?, competitor_price?,
 UI:      Add optional fields to "Mark Lost" dialog — do not block loss if empty
 ```
 
-### T04 — Win/loss feed to WinLossAgent [ ]
+### T04 — Win/loss feed to WinLossAgent [x]
 ```
 File:    src/agents/specialists/WinLossAgent/
 Check:   WinLossAgent subscribes to sales.proposal.lost event (CLAUDE.md §7.3)
@@ -491,7 +491,7 @@ Agent:   On loss — analyse win_loss_data vs recent wins for same frame/market
 Verify:  WinLossAgent triggered on loss. Writes recommendation to operational_memory.
 ```
 
-### T05 — R&F estimates on proposal [ ]
+### T05 — R&F estimates on proposal [x]
 ```
 File:    src/sales/src/components/proposal/ProposalSummary.tsx (or ProposalBuilder)
 Add:     After frame selection: R&F estimate block
@@ -506,13 +506,13 @@ Schema:  CLAUDE.md §8 (Audience module integration)
 
 ## SPRINT GATE
 ```
-[ ] /sales/today loads with all 5 action categories
-[ ] /sales/yield loads with estate grid and dark inventory alerts
-[ ] markLost() captures win/loss data
-[ ] WinLossAgent triggered on loss events
-[ ] R&F estimate in proposal builder when data available
-[ ] pnpm typecheck — exit 0
-[ ] SALES-MASTER-INDEX.md: SP-07 → [x] COMPLETE
+[x] /sales/today loads with all 5 action categories
+[x] /sales/yield loads with estate grid and dark inventory alerts
+[x] markLost() captures win/loss data
+[x] WinLossAgent triggered on loss events
+[x] R&F estimate in proposal builder when data available
+[x] pnpm typecheck — exit 0
+[x] SALES-MASTER-INDEX.md: SP-07 → [x] COMPLETE
 ```
 
 ---

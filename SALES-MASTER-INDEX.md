@@ -27,14 +27,14 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 # Module statuses: CLAUDE.md §3
 
 ```
-Composite score:  7.1 / 10  (target: 9.2)
+Composite score:  7.2 / 10  (target: 9.2)
 Transactional:    7.1   Pricing:      7.8
-Programmatic:     5.2   AI & Auto:    7.8   Ops Tooling:  7.4
+Programmatic:     5.2   AI & Auto:    7.8   Ops Tooling:  8.2
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
 EventBus coverage:          19/20 documented events (SP-08: `sales.programmatic.win` pending)
-pnpm typecheck:             PASSING @ 943cac6b4
+pnpm typecheck:             PASSING
 ```
 
 ---
