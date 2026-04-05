@@ -27,13 +27,13 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 # Module statuses: CLAUDE.md §3
 
 ```
-Composite score:  6.8 / 10  (target: 9.2)
+Composite score:  6.9 / 10  (target: 9.2)
 Transactional:    7.1   Pricing:      7.8
-Programmatic:     5.2   AI & Auto:    6.8   Ops Tooling:  7.0
+Programmatic:     5.2   AI & Auto:    7.8   Ops Tooling:  7.0
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
-EventBus coverage:          18/20 documented events
+EventBus coverage:          19/20 documented events (SP-08: `sales.programmatic.win`)
 pnpm typecheck:             PASSING @ 943cac6b4
 ```
 
@@ -83,7 +83,7 @@ FIXED (prior sprints):
 Remaining open → see sprint files:
   ✗ sales.delivery.updated not emitted → SP-05
   ✗ sales.programmatic.win not emitted → SP-08
-  ✗ Portal Reports tab "Coming soon" → SP-03
+  ✓ Portal Campaigns: inventory + creative submit + proposal PricingTrace (SP-03)
   ✗ Device registry table missing → SP-06
   ✗ Bulk import no EventBus emit → SP-06
   ✓ ProposalStatus + VALID_TRANSITIONS (SP-02)
@@ -96,9 +96,9 @@ Remaining open → see sprint files:
 ```
 SP-01  integrity        [x] COMPLETE   ~2 days
 SP-02  transactional    [x] COMPLETE   ~3 days
-SP-03  client-portal    [ ] NOT STARTED   ~3 days
-SP-04  pricing          [ ] NOT STARTED   ~2 days
-SP-05  eventbus         [ ] NOT STARTED   ~2 days
+SP-03  client-portal    [x] COMPLETE   ~3 days
+SP-04  pricing          [x] COMPLETE   ~2 days
+SP-05  eventbus         [x] COMPLETE   ~2 days
 SP-06  dynascan         [ ] NOT STARTED   ~2 days
 SP-07  intelligence     [ ] NOT STARTED   ~5 days
 SP-08  programmatic     [ ] NOT STARTED   ~5 days
@@ -150,5 +150,5 @@ After each sprint gate passes:
 
 ---
 # END MASTER INDEX
-# Current sprint: SP-03
-# Load next: nanoclaw/sales/sprints/SP-02-to-SP-10.md (section SP-03)
+# Current sprint: SP-06
+# Load next: nanoclaw/sales/sprints/SP-02-to-SP-10.md (section SP-06)
