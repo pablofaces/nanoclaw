@@ -5,18 +5,13 @@
 ---
 
 ## COVERAGE STATUS
-Total documented: 20 | Emitted: **19** (SP-05) | Deferred: **1** (`sales.programmatic.win` → SP-08)
+Total documented: 20 | Emitted: **20** (SP-08 completes `sales.programmatic.win`)
 
----
-
-## MISSING EVENTS (to fix)
-
-### sales.programmatic.win → SP-08 T04
-File:    supabase/functions/sales-process-bid-request/index.ts
-Trigger: After writing win to sales_programmatic_transaction
-Payload: { screen_id, deal_id, win_price_cpm, ssp: 'hivestack', tenant_id }
+### sales.programmatic.win — SP-08
+File:    `supabase/functions/sales-process-bid-request/index.ts`
+Trigger: After insert to `ooh_sales.sales_programmatic_transaction`
+Transport: `public.agent_events` (`event_type: sales.programmatic.win`, `payload`: `screen_id`, `deal_id`, `win_price_cpm`, `ssp`, `tenant_id`)
 Priority: normal
-Subscriber: CMS SchedulingEngine, Analytics
 
 ---
 

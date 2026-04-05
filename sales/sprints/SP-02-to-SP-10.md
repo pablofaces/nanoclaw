@@ -520,7 +520,7 @@ Schema:  CLAUDE.md §8 (Audience module integration)
 
 # SP-08 — Programmatic
 # Goal: InventoryListingAPI data quality fixed. Hivestack live. 20/20 events.
-# Schema: CLAUDE.md §13 (programmatic), §16.11 (programmatic tables)
+# Schema: CLAUDE.md §17.6 (InventoryListingAPI), §16.10 (programmatic tables)
 # Gate: Real SSP bid received and processed end-to-end.
 # Commit: "feat(programmatic): Hivestack live, inventory quality, win event [SP-08]"
 
@@ -528,7 +528,7 @@ Schema:  CLAUDE.md §8 (Audience module integration)
 
 ## TASKS
 
-### T01 — Audience in InventoryListingAPI [ ]
+### T01 — Audience in InventoryListingAPI [x]
 ```
 File:    supabase/functions/sales-inventory-listing/index.ts
 Fix:     searchFrames + getFrameDetail: call SalesAudienceAdapter.getFrameImpressions()
@@ -537,7 +537,7 @@ Fix:     searchFrames + getFrameDetail: call SalesAudienceAdapter.getFrameImpres
 Schema:  CLAUDE.md §8 (Audience module), §13 (InventoryListingAPI)
 ```
 
-### T02 — Three InventoryListingAPI data gaps [ ]
+### T02 — Three InventoryListingAPI data gaps [x]
 ```
 File:    supabase/functions/sales-inventory-listing/index.ts
 A) openooh_enum_id null: join sales_frame to resolve openooh_parent → enum ID
@@ -547,7 +547,7 @@ Schema:  CLAUDE.md §13.2 (InventoryListingAPI response shape)
 Verify:  searchFrames: openooh_enum_id non-null, floor_price non-null, daypart consistent
 ```
 
-### T03 — Hivestack live connection [ ]
+### T03 — Hivestack live connection [x]
 ```
 Files:   supabase/functions/sales-push-to-hivestack/index.ts  (new)
          src/sales/src/services/ProgrammaticService.ts
@@ -562,7 +562,7 @@ Note:    If Hivestack credentials not yet in DB — build integration + document
          Do not hardcode credentials. Use integration_configurations.
 ```
 
-### T04 — Emit sales.programmatic.win [ ]
+### T04 — Emit sales.programmatic.win [x]
 ```
 File:    supabase/functions/sales-process-bid-request/index.ts
 After:   Writing win to sales_programmatic_transaction → emit sales.programmatic.win
@@ -575,15 +575,15 @@ Verify:  EventBus coverage reaches 20/20
 
 ## SPRINT GATE
 ```
-[ ] searchFrames: audience non-null, openooh_enum_id non-null, floor_price non-null
-[ ] Daypart filter consistent across GET and POST
-[ ] Hivestack integration built (credentials configured or setup documented)
-[ ] sales.programmatic.win emitted on wins
-[ ] EventBus: 20/20
-[ ] pnpm typecheck — exit 0
-[ ] Update CLAUDE.md §13 — programmatic status: Hivestack LIVE
-[ ] Update CLAUDE.md §16.14 — EventBus: 20/20 COMPLETE
-[ ] SALES-MASTER-INDEX.md: SP-08 → [x] COMPLETE
+[x] searchFrames: audience non-null, openooh_enum_id non-null, floor_price non-null
+[x] Daypart filter consistent across GET and POST
+[x] Hivestack integration built (credentials configured or setup documented)
+[x] sales.programmatic.win emitted on wins
+[x] EventBus: 20/20
+[x] pnpm typecheck — exit 0
+[x] Update CLAUDE.md §13 — programmatic status: Hivestack LIVE
+[x] Update CLAUDE.md §16.14 — EventBus: 20/20 COMPLETE
+[x] SALES-MASTER-INDEX.md: SP-08 → [x] COMPLETE
 ```
 
 ---

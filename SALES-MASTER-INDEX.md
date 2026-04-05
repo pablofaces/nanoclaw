@@ -27,13 +27,13 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 # Module statuses: CLAUDE.md §3
 
 ```
-Composite score:  7.2 / 10  (target: 9.2)
+Composite score:  7.5 / 10  (target: 9.2)
 Transactional:    7.1   Pricing:      7.8
-Programmatic:     5.2   AI & Auto:    7.8   Ops Tooling:  8.2
+Programmatic:     7.2   AI & Auto:    7.8   Ops Tooling:  8.2
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
-EventBus coverage:          19/20 documented events (SP-08: `sales.programmatic.win` pending)
+EventBus coverage:          20/20 documented Sales events (SP-08)
 pnpm typecheck:             PASSING
 ```
 
@@ -81,8 +81,8 @@ FIXED (prior sprints):
   ✓ Gate 3 Everboarding: get_everboarding_gate_for_account RPC
 
 Remaining open → see sprint files:
-  ✗ sales.delivery.updated not emitted → SP-05
-  ✗ sales.programmatic.win not emitted → SP-08
+  ✓ sales.delivery.updated (SP-05)
+  ✓ sales.programmatic.win (SP-08)
   ✓ Portal Campaigns: inventory + creative submit + proposal PricingTrace (SP-03)
   ✗ Device registry table missing → SP-06
   ✗ Bulk import no EventBus emit → SP-06
@@ -101,7 +101,7 @@ SP-04  pricing          [x] COMPLETE   ~2 days
 SP-05  eventbus         [x] COMPLETE   ~2 days
 SP-06  dynascan         [ ] NOT STARTED   ~2 days
 SP-07  intelligence     [x] COMPLETE   ~5 days
-SP-08  programmatic     [ ] NOT STARTED   ~5 days
+SP-08  programmatic     [x] COMPLETE   ~5 days
 SP-09  agents           [ ] NOT STARTED   ~3 days
 SP-10  saas-ready       [ ] NOT STARTED   ~4 days
 ```
