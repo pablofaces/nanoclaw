@@ -1,0 +1,155 @@
+# OOH OS — Sales Module Master Index
+# Version: 1.0 | Audit baseline: 2026-04-04 @ 943cac6b4
+# NanoClaw: load this file + ONE sprint file per session. No other files unless task says so.
+# Cursor: loaded via .kai/pending-ui-task.md dispatch. Read CLAUDE.md §16 for full schema.
+# Claude Code: auto-loads CLAUDE.md. Load this additionally for sprint context.
+
+---
+
+## LOADING PROTOCOL
+
+```
+Every session:
+  1. CLAUDE.md                              ← auto-loaded (architecture, schema, agents)
+  2. nanoclaw/SALES-MASTER-INDEX.md         ← this file (sprint state, platform state)
+  3. nanoclaw/sales/sprints/SP-{n}.md       ← current sprint only. ONE sprint per session.
+  4. nanoclaw/sales/ref/{file}.md           ← only when task explicitly references it
+
+Never load more than one sprint file.
+Never load all ref files — only the one a task needs.
+Ref files link to CLAUDE.md sections. They never restate schema or architecture.
+```
+
+---
+
+## PLATFORM STATE
+# Full schema and architecture: CLAUDE.md §6, §7, §16
+# Module statuses: CLAUDE.md §3
+
+```
+Composite score:  6.8 / 10  (target: 9.2)
+Transactional:    7.1   Pricing:      7.8
+Programmatic:     5.2   AI & Auto:    6.8   Ops Tooling:  7.0
+
+Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
+Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
+EventBus coverage:          18/20 documented events
+pnpm typecheck:             PASSING @ 943cac6b4
+```
+
+---
+
+## ARCHITECTURAL DECISIONS THIS ROADMAP ADDS
+# Core architecture: CLAUDE.md §1, §2, §4, §5
+
+```
+RM-01  ProposalStatus is a typed enum (8 states). Never a bare string.
+       States: draft | sent | viewed | negotiating | won | lost | expired | withdrawn
+       VALID_TRANSITIONS enforced in every setter. See SP-02.
+
+RM-02  All portal data through SECURITY DEFINER RPCs only.
+       Portal never queries ooh_sales tables directly. See CLAUDE.md §6 portal RPCs.
+
+RM-03  Pricing derivation MUST be persisted. addLine() and createRevision() both
+       write pricing_derivation JSONB to sales_proposal_line. Fixed in prior sprint.
+
+RM-04  Agent approvals: ≤2 clicks. Auto-log to operational_memory. No extra steps.
+
+RM-05  device_registry table (public schema) persists per-device hardware metadata.
+       Dynascan provision() upserts here. Telemetry updates last_seen_at. See SP-06.
+
+RM-06  Win/loss data captured on every markLost() call via sales_win_loss_event table.
+       Feeds WinLossAgent → PricingRulesEngine feedback loop. See SP-07.
+```
+
+---
+
+## KNOWN RUNTIME CRASHES — DO NOT INTRODUCE MORE
+# Full gap list: nanoclaw/sales/ref/AUDIT-STATE.md
+
+```
+FIXED (prior sprints):
+  ✓ DeliveryService: getPacingStatus/getDailyDelivery/getFrameDelivery
+  ✓ useCommissionSettings: migration added
+  ✓ usePostingCalendar: sales_period → sales_posting_period
+  ✓ POWorkflowPanel: save calls recordPurchaseOrder()
+  ✓ 5 config components: real Supabase mutations wired
+  ✓ Portal URL: VITE_CLIENT_PORTAL_URL (not VITE_COUNCIL_PORTAL_URL)
+  ✓ PricingService Step 6: price = cpmPrice assignment present
+  ✓ PricingService Step 3: premium_multiplier from DB, fallback 1.0
+  ✓ 8 junction table tenant isolation bypasses: fixed
+  ✓ Gate 3 Everboarding: get_everboarding_gate_for_account RPC
+
+Remaining open → see sprint files:
+  ✗ sales.delivery.updated not emitted → SP-05
+  ✗ sales.programmatic.win not emitted → SP-08
+  ✗ Portal Reports tab "Coming soon" → SP-03
+  ✗ Device registry table missing → SP-06
+  ✗ Bulk import no EventBus emit → SP-06
+  ✗ ProposalStatus enum not typed → SP-02
+  ✗ No VALID_TRANSITIONS guard → SP-02
+```
+
+---
+
+## SPRINT STATUS
+
+```
+SP-01  integrity        [x] COMPLETE   ~2 days
+SP-02  transactional    [ ] NOT STARTED   ~3 days
+SP-03  client-portal    [ ] NOT STARTED   ~3 days
+SP-04  pricing          [ ] NOT STARTED   ~2 days
+SP-05  eventbus         [ ] NOT STARTED   ~2 days
+SP-06  dynascan         [ ] NOT STARTED   ~2 days
+SP-07  intelligence     [ ] NOT STARTED   ~5 days
+SP-08  programmatic     [ ] NOT STARTED   ~5 days
+SP-09  agents           [ ] NOT STARTED   ~3 days
+SP-10  saas-ready       [ ] NOT STARTED   ~4 days
+```
+
+---
+
+## SCORE TARGETS
+
+```
+After SP-02:  Transactional  7.1 → 8.2
+After SP-04:  Pricing        7.8 → 8.8
+After SP-05:  AI & Auto      6.8 → 7.8
+After SP-06:  Ops Tooling    7.0 → 8.2   (Dynascan demo-ready)
+After SP-07:  Ops Tooling    8.2 → 8.8   (daily workflow built)
+After SP-08:  Programmatic   5.2 → 7.2   (SSP live)
+After SP-10:  Composite      → 9.0+
+```
+
+---
+
+## COMMIT FORMAT
+# Follows existing repo convention observed in git log
+
+```
+{type}({scope}): {description} [SP-{nn}]
+Types:  fix | feat | refactor | migration | test | docs
+Scopes: sales | portal | pricing | cmms | dynascan | agents | eventbus
+
+Examples:
+  fix(sales): wire invoice auto-generation on booking.confirmed [SP-01]
+  feat(portal): delivery report view replacing coming-soon [SP-03]
+  migration(sales): device_registry table with RLS [SP-06]
+```
+
+---
+
+## UPDATE PROTOCOL
+
+```
+After each sprint gate passes:
+  1. Mark SP-{n} → [x] COMPLETE in this file
+  2. Update platform state scores
+  3. Update CLAUDE.md — the section(s) that sprint touched (§3 module status, §7.3 agents, §16.14 EventBus)
+  4. Next session: load this file + next sprint file
+```
+
+---
+# END MASTER INDEX
+# Current sprint: SP-02
+# Load next: nanoclaw/sales/sprints/SP-02-to-SP-10.md
