@@ -43,9 +43,9 @@ pnpm typecheck:             PASSING @ 943cac6b4
 # Core architecture: CLAUDE.md §1, §2, §4, §5
 
 ```
-RM-01  ProposalStatus is a typed enum (8 states). Never a bare string.
-       States: draft | sent | viewed | negotiating | won | lost | expired | withdrawn
-       VALID_TRANSITIONS enforced in every setter. See SP-02.
+RM-01  ProposalStatus is a typed union (`PROPOSAL_STATUSES` in `src/sales/src/types/ProposalStatus.ts`)
+       matching the DB CHECK (extended set incl. penciled, intent_signalled, …). Never assign status without
+       `assertValidTransition()` / `ProposalService` setters. See SP-02 + CLAUDE.md §6.7 (SP-02 note).
 
 RM-02  All portal data through SECURITY DEFINER RPCs only.
        Portal never queries ooh_sales tables directly. See CLAUDE.md §6 portal RPCs.
@@ -86,8 +86,7 @@ Remaining open → see sprint files:
   ✗ Portal Reports tab "Coming soon" → SP-03
   ✗ Device registry table missing → SP-06
   ✗ Bulk import no EventBus emit → SP-06
-  ✗ ProposalStatus enum not typed → SP-02
-  ✗ No VALID_TRANSITIONS guard → SP-02
+  ✓ ProposalStatus + VALID_TRANSITIONS (SP-02)
 ```
 
 ---
@@ -96,7 +95,7 @@ Remaining open → see sprint files:
 
 ```
 SP-01  integrity        [x] COMPLETE   ~2 days
-SP-02  transactional    [ ] NOT STARTED   ~3 days
+SP-02  transactional    [x] COMPLETE   ~3 days
 SP-03  client-portal    [ ] NOT STARTED   ~3 days
 SP-04  pricing          [ ] NOT STARTED   ~2 days
 SP-05  eventbus         [ ] NOT STARTED   ~2 days
@@ -151,5 +150,5 @@ After each sprint gate passes:
 
 ---
 # END MASTER INDEX
-# Current sprint: SP-02
-# Load next: nanoclaw/sales/sprints/SP-02-to-SP-10.md
+# Current sprint: SP-03
+# Load next: nanoclaw/sales/sprints/SP-02-to-SP-10.md (section SP-03)
