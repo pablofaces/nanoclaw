@@ -27,9 +27,9 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 # Module statuses: CLAUDE.md §3
 
 ```
-Composite score:  7.6 / 10  (target: 9.2)
+Composite score:  7.7 / 10  (target: 9.2)
 Transactional:    7.1   Pricing:      7.8
-Programmatic:     7.2   AI & Auto:    8.0   Ops Tooling:  8.2
+Programmatic:     7.2   AI & Auto:    8.0   Ops Tooling:  8.2   (SP-06 device_registry + bulk import emit)
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
@@ -84,8 +84,8 @@ Remaining open → see sprint files:
   ✓ sales.delivery.updated (SP-05)
   ✓ sales.programmatic.win (SP-08)
   ✓ Portal Campaigns: inventory + creative submit + proposal PricingTrace (SP-03)
-  ✗ Device registry table missing → SP-06
-  ✗ Bulk import no EventBus emit → SP-06
+  ✓ device_registry + Dynascan provision upsert + telemetry last_seen (SP-06)
+  ✓ assets-bulk-import emits assets.screen.registered (SP-06)
   ✓ ProposalStatus + VALID_TRANSITIONS (SP-02)
 ```
 
@@ -99,7 +99,7 @@ SP-02  transactional    [x] COMPLETE   ~3 days
 SP-03  client-portal    [x] COMPLETE   ~3 days
 SP-04  pricing          [x] COMPLETE   ~2 days
 SP-05  eventbus         [x] COMPLETE   ~2 days
-SP-06  dynascan         [ ] NOT STARTED   ~2 days
+SP-06  dynascan         [x] COMPLETE   ~2 days
 SP-07  intelligence     [x] COMPLETE   ~5 days
 SP-08  programmatic     [x] COMPLETE   ~5 days
 SP-09  agents           [x] COMPLETE   ~3 days
@@ -150,5 +150,4 @@ After each sprint gate passes:
 
 ---
 # END MASTER INDEX
-# Current sprint: SP-06
-# Load next: nanoclaw/sales/sprints/SP-02-to-SP-10.md (section SP-06)
+# SP-02–SP-10: all COMPLETE. Next backlog TBD (Layer 2 / Tenant 2 / Marketplace per CLAUDE.md §20).
