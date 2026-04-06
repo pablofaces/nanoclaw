@@ -261,7 +261,8 @@ git commit -m "fix(sales): P2-01 — fake saves, error boundary, query invalidat
 # SPRINT P2-02 — Hook → Service Routing (Tier 1: Mutations)
 # Goal: All mutation hooks route through service classes.
 #       EventBus fires on every state change. No direct Supabase writes in hooks.
-# Gate: grep for supabase.from in mutation hooks → 0 results.
+# Gate: Writes (insert/update/delete/upsert) in mutation hooks route through services.
+#       Read-only supabase.from in hooks is allowed (corrected from strict "0 supabase.from").
 # Commit: "refactor(sales): P2-02 — mutation hooks through services tier 1 [P2-02]"
 
 ---
