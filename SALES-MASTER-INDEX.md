@@ -120,7 +120,7 @@ P2-02  Hook → service routing (tier 1) [x] COMPLETE
 P2-03  Hook → service routing (tier 2) [x] COMPLETE
 P2-04  Error boundaries + UI polish    [x] COMPLETE
 P2-05  Config UI completeness          [x] COMPLETE
-P2-06  Test coverage                   [ ] pending
+P2-06  Test coverage                   [x] COMPLETE   (6 service test files; Creative, Account, MakeGood, Programmatic, ESignatures, Attribution)
 P2-07  CLAUDE.md v7.0 + final audit   [ ] pending
 ```
 
