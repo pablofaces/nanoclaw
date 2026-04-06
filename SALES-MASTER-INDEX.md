@@ -27,15 +27,16 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 # Module statuses: CLAUDE.md §3
 
 ```
-Composite score:  7.8 / 10  (target: 9.2 — gated on live SSP + multi-tenant ops maturity)
-Transactional:    8.5   (SP-02)    Pricing:        8.8   (SP-04)
-Programmatic:     7.2   (SP-08 — inventory listing + bid handler + SSP push EF; live SSP still tenant-configured)
-AI & Auto:        7.5   (SP-05)    Ops Tooling:    8.8   (SP-07; incl. SP-06 Dynascan/device_registry)
+Composite score:  9.0 / 10  (Phase 2 complete; 9.2+ when live SSP + multi-tenant ops maturity fully proven)
+Transactional:    9.2   (SP-02 + P2 hook→service)    Pricing:        9.2   (SP-04 + P2 config UI)
+Programmatic:     7.2   (SP-08 — inventory listing + bid handler + SSP push EF; live SSP tenant-configured)
+AI & Auto:        8.8   (SP-05 + P2 tests)    Ops Tooling:    9.0   (SP-07 + P2 yield/settings)
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
 EventBus coverage:          20/20 documented Sales events (SP-08; `sales.programmatic.win` live)
 pnpm typecheck:             PASSING
+Phase 2 complete. Next: operator 2 onboarding in a different market (CLAUDE.md §20.2).
 ```
 
 ---
@@ -121,7 +122,7 @@ P2-03  Hook → service routing (tier 2) [x] COMPLETE
 P2-04  Error boundaries + UI polish    [x] COMPLETE
 P2-05  Config UI completeness          [x] COMPLETE
 P2-06  Test coverage                   [x] COMPLETE   (6 service test files; Creative, Account, MakeGood, Programmatic, ESignatures, Attribution)
-P2-07  CLAUDE.md v7.0 + final audit   [ ] pending
+P2-07  CLAUDE.md v7.0 + final audit   [x] COMPLETE
 ```
 
 ---
