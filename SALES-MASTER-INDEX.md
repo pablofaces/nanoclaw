@@ -28,13 +28,13 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 
 ```
 Composite score:  7.8 / 10  (target: 9.2 — gated on live SSP + multi-tenant ops maturity)
-Transactional:    8.2   (SP-02)    Pricing:        8.8   (SP-04)
-Programmatic:     5.2   (SP-08 code complete; no live SSP/Hivestack — deferred per CLAUDE.md §20.3)
-AI & Auto:        7.8   (SP-05)    Ops Tooling:    8.8   (SP-07; incl. SP-06 Dynascan/device_registry)
+Transactional:    8.5   (SP-02)    Pricing:        8.8   (SP-04)
+Programmatic:     7.2   (SP-08 — inventory listing + bid handler + SSP push EF; live SSP still tenant-configured)
+AI & Auto:        7.5   (SP-05)    Ops Tooling:    8.8   (SP-07; incl. SP-06 Dynascan/device_registry)
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
-EventBus coverage:          20/20 documented Sales events (SP-08)
+EventBus coverage:          20/20 documented Sales events (SP-08; `sales.programmatic.win` live)
 pnpm typecheck:             PASSING
 ```
 
