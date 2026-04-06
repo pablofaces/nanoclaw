@@ -27,9 +27,10 @@ Ref files link to CLAUDE.md sections. They never restate schema or architecture.
 # Module statuses: CLAUDE.md §3
 
 ```
-Composite score:  7.7 / 10  (target: 9.2)
-Transactional:    7.1   Pricing:      7.8
-Programmatic:     7.2   AI & Auto:    8.0   Ops Tooling:  8.2   (SP-06 device_registry + bulk import emit)
+Composite score:  7.8 / 10  (target: 9.2 — gated on live SSP + multi-tenant ops maturity)
+Transactional:    8.2   (SP-02)    Pricing:        8.8   (SP-04)
+Programmatic:     5.2   (SP-08 code complete; no live SSP/Hivestack — deferred per CLAUDE.md §20.3)
+AI & Auto:        7.8   (SP-05)    Ops Tooling:    8.8   (SP-07; incl. SP-06 Dynascan/device_registry)
 
 Faces Displays (Tenant 0):  LIVE — ~1,000 screens, Malta
 Tenant 1 (next):            NOT YET — gate: different market, validates multi-market arch
@@ -117,7 +118,7 @@ After SP-05:  AI & Auto      6.8 → 7.8
 After SP-06:  Ops Tooling    7.0 → 8.2   (Dynascan demo-ready)
 After SP-07:  Ops Tooling    8.2 → 8.8   (daily workflow built)
 After SP-08:  Programmatic   5.2 → 7.2   (SSP live)
-After SP-10:  Composite      → 9.0+
+After SP-10:  Composite      → 9.0+  (only if Programmatic reaches 7.2 with live SSP; else ~7.8 with SSP deferred)
 ```
 
 ---
