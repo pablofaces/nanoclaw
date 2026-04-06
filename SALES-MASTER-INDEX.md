@@ -117,7 +117,7 @@ See `nanoclaw/sales/SALES-PHASE2-AUTONOMOUS.md`.
 P2-01  Silent data loss fixes          [x] COMPLETE   (booking amendments, rate card versioning, tenant_business_rules config,
                                                       SalesErrorBoundary, query invalidation incl. creatives bulk + review panel)
 P2-02  Hook → service routing (tier 1) [x] COMPLETE
-P2-03  Hook → service routing (tier 2) [ ] pending
+P2-03  Hook → service routing (tier 2) [x] COMPLETE
 P2-04  Error boundaries + UI polish    [ ] pending
 P2-05  Config UI completeness          [ ] pending
 P2-06  Test coverage                   [ ] pending
