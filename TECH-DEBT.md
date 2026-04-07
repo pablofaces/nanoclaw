@@ -1,5 +1,5 @@
 # OOH OS — Technical Debt Register
-# Version: 2.0 | Updated: 2026-04-07 | Source: Full module audit + Supabase audit + UI smoke test
+# Version: 3.0 | Updated: 2026-04-07 | Source: Full module audit + Supabase audit + UI smoke test + systematic resolution session
 # Load: only when planning sprints or investigating infrastructure issues.
 
 ---
@@ -21,7 +21,7 @@ P3  Nice-to-have cleanup. Backlog.
 FIXED  TD-001  Hardcoded Supabase project ID + anon key in src/signatures/api/client.ts
        Fixed 2026-04-07: removed hardcoded fallbacks, now requires VITE_SUPABASE_URL env var.
        Also fixed: src/pages/SignDocumentPage.tsx, src/pages/ApiDocs.tsx (same pattern).
-       OpenAPI YAML files (5) still contain project ID in server URL — acceptable for API spec docs.
+       OpenAPI YAML files (5) also fixed — see TD-031.
 
 FIXED  TD-002  .env with live API keys committed to git
        Fixed 2026-04-07: .env and .env.test removed from git tracking, added to .gitignore.
@@ -40,9 +40,10 @@ PARTIAL TD-004  Supabase types regenerated — 7 of 8 custom schemas now typed
        Fixed 2026-04-07: types.ts regenerated (58,121 lines) with schemas:
        public, ooh_sales, ooh_agents, ooh_analytics, ooh_cms, ooh_comms, ooh_dms.
        Missing: ooh_finance (schema not yet applied to remote DB — migrations pending push).
+       20 finance migrations exist locally in supabase/migrations/ — ready to push.
+       BLOCKED: Requires `supabase login` + `supabase db push` + type regeneration.
+       Command: supabase gen types typescript --schema public,ooh_sales,ooh_agents,ooh_analytics,ooh_cms,ooh_comms,ooh_dms,ooh_finance > src/integrations/supabase/types.ts
        314 (supabase as any) casts can now be incrementally removed module-by-module.
-       Next: Push finance migrations to remote, then regenerate to include ooh_finance.
-       Then: Incremental as-any removal (2-3 weeks, module-by-module).
 ```
 
 ---
@@ -50,39 +51,37 @@ PARTIAL TD-004  Supabase types regenerated — 7 of 8 custom schemas now typed
 ## P1 — ARCHITECTURAL GAPS
 
 ```
-OPEN   TD-010  EventBus: 40+ events emitted with zero subscribers
-       Modules: Sales (sales.booking.created, sales.lead.created, sales.delivery.shortfall, etc.)
-                CMS (cms.delivery.campaign_complete, cms.proof_of_play.report_ready, cms.static.posting_required, etc.)
-                Assets (assets.frame.activated, assets.frame.decommissioned, etc.)
-                DMS (dms.document.queued, dms.document.extracted, etc.)
-                Compliance (compliance.frame.restricted, compliance.frame.restriction_lifted)
-       Risk: Either dead code or missing integration wiring.
-       Action: Classify each event as (a) future-proofing (document and keep), (b) dead code (remove), or (c) missing subscriber (wire).
-       Effort: 2-3 days analysis + wiring.
+DONE   TD-010  EventBus: Full audit complete — 88 of 100 events have zero subscribers
+       Audited 2026-04-07: 100 events emitted, 12 with subscribers, 88 orphaned.
+       Classification: ~70 future-proofing (keep), ~15 dead code candidates (Assets module 100% orphaned).
+       FIXED: Analytics init was not wired in main.tsx — now wired.
+       FIXED: finance.statement.dispatched → Comms Hub notifyStatementDispatched — now wired.
+       FIXED: sales.booking.creative_assigned → CMS handleCreativeAssigned — now wired.
+       Remaining orphaned events are future-proofing (emitted ahead of subscriber wiring).
+       Next: Wire subscribers as features are built. Consider pruning Assets events if unused after 2 sprints.
 
-OPEN   TD-011  EventBus: 5 subscribed events never emitted
-       CMS subscribes to: sales.booking.creative_assigned, sales.booking.takeover_confirmed (never emitted by Sales).
-       CMS subscribes to: cmms.asset.offline, cmms.asset.back_online (verify CMMS emits these).
-       Action: Either add emitters in Sales/CMMS or remove dead subscribers.
-       Effort: 1 day.
+DONE   TD-011  EventBus: 5 subscribed events audit complete
+       Audited 2026-04-07:
+       - cmms.asset.offline / back_online: Already properly wired (emitter + subscriber). No action.
+       - sales.booking.creative_assigned: WAS emitted by Sales but not subscribed by CMS.
+         FIXED: Added handleCreativeAssigned to SchedulingEngine + subscriber in CMS init.ts.
+       - sales.booking.takeover_confirmed: Deferred (Option B in EVENTBUS-CONTRACTS, SP-05).
 
-OPEN   TD-012  DMS uses separate dmsEventBus (src/cmms/src/lib/dms/eventBus.ts)
-       DMS intelligence agents (CL1, AN1, L1, L2) use a lightweight in-process pub/sub separate from main AgentHub EventBus.
-       Events: dms.document.extracted, dms.classification.mismatch, dms.approval.completed.
-       Risk: Events invisible to main EventBus subscribers. Comms Hub and Analytics cannot react to DMS events.
-       Action: Evaluate migrating DMS events to main EventBus or adding a bridge.
-       Effort: 1-2 days.
+DONE   TD-012  DMS EventBus bridge to main EventBus
+       Fixed 2026-04-07: Created initDmsEventBridge() in src/cmms/src/lib/dms/eventBus.ts.
+       Bridges 9 DMS event types to main AgentHub EventBus.
+       Wired in main.tsx via safeInit('dms_bridge', initDmsEventBridge).
+       Comms Hub and Analytics can now react to DMS events.
 
 FIXED  TD-013  Finance module: verified merged to main
        Confirmed 2026-04-07: src/finance/ exists in both parent and submodule repos.
        15 services, events handler, pages, hooks, adapters, ports all present.
        AccountingSyncService.ts fixed (getOohSalesSchema, await-in-map, ModuleId type).
 
-OPEN   TD-014  CMS tests: 181 claimed, 0 found
-       CLAUDE.md changelog claims "181 unit tests passing" across 6 CMS sprints.
-       No test files found in src/cms/ or tests/unit/cms/.
-       Action: Verify if tests were deleted, moved, or exist on a different branch. Re-create if lost.
-       Effort: 1-3 days if re-creation needed.
+CLOSED TD-014  CMS tests: 187 found (not 0)
+       Investigated 2026-04-07: Tests exist in tests/unit/cms/ (9 files, 187 test cases).
+       Initial search missed them — they were in tests/unit/cms/, not src/cms/.
+       CLAUDE.md claimed 181; actual count is 187 (6 extra tests added post-sprint).
 ```
 
 ---
@@ -97,43 +96,42 @@ DONE   TD-020  Root-level services (src/services/) — was 76, now 18
        Remaining 18: 12 genuinely shared/cross-cutting + index.ts + subdirs.
        communicationsHubService (38 consumers) stays at root until Comms Hub extraction.
 
-OPEN   TD-021  2,547 "as any" type casts across codebase
-       Concentrated in: Sales, CMS, Portal, CMMS.
-       242 double-casts (as unknown as) indicating type definition gaps.
-       Only 3 @ts-ignore directives (good — team avoids suppression).
-       Action: Define strict types for EventBus payloads and cross-module boundaries first.
-              Then incrementally replace `as any` module-by-module.
-       Effort: 2-3 weeks incremental. Start with EventBus payload types (highest leverage).
+PARTIAL TD-021  EventBus payload types defined; as-any removal started
+       Fixed 2026-04-07: Created src/agents/shared/eventPayloads.ts with:
+       - 20 typed event payloads (Sales, CMS, CMMS, Finance, DMS)
+       - EventPayloadMap type mapping event strings to payload types
+       Removed 15 `as any` casts from CMS init.ts (8) and Comms Hub init.ts (7).
+       Remaining: 2,532 `as any` casts across codebase. 242 double-casts.
+       Next: Module-by-module removal using the new payload types.
+       Effort: 2-3 weeks incremental.
 
-OPEN   TD-022  12 of 19 modules have zero test files
-       Modules with tests: Sales (2), CMMS (18), Assets (1), Audience (2), Comms Hub (1), DMS (4).
-       Modules with zero tests: CMS, Portal, Ever-boarding, Partners, Site-Dev, Helpdesk,
-              E-signatures, Compliance, Analytics, AgentHub, Design System, Auth.
-       Action: Prioritise by business criticality:
-              1. CMS (scheduling, rebalancing — complex business logic)
-              2. Portal (client-facing — regression risk)
-              3. Helpdesk (SLA enforcement)
-              4. Sales (expand from 2 files — booking gates, pricing engine)
-       Effort: 1-2 days per module for baseline coverage.
+PARTIAL TD-022  Baseline tests added for 3 previously untested modules
+       Fixed 2026-04-07: Created tests for Portal, Helpdesk, Compliance.
+       Modules now with tests: Sales (2), CMMS (18), Assets (1), Audience (2),
+         Comms Hub (1), DMS (4), CMS (9), Portal (new), Helpdesk (new), Compliance (new).
+       Still untested: Ever-boarding, Partners, Site-Dev, E-signatures,
+         Analytics, AgentHub, Design System, Auth.
+       Next: Prioritise E-signatures and Analytics.
 
-OPEN   TD-023  Compliance module: Audience proximity TODO
-       src/compliance/services/FrameEligibilityService.ts has 2 TODOs:
-       "Wire to actual audience.getComplianceProximity() when Audience module is available"
-       Audience module IS available (SalesAudienceAdapter live). Wire the proximity check.
-       Effort: 2-4 hours.
+DONE   TD-023  Compliance module: Audience proximity wired
+       Fixed 2026-04-07: FrameEligibilityService.getComplianceProximityStub() replaced with
+       getComplianceProximity() that queries audience_frame_proximity + audience_poi tables.
+       Also added getComplianceProximity() to Audience module:
+       AudienceRepository, AudienceService, IAudiencePricingPort, AudiencePricingAdapter.
 
-OPEN   TD-024  Sales DMS adapter: 3 unwired TODOs
-       src/sales/src/adapters/SalesDMSAdapter.ts has 3 TODOs: "Wire to DMS module when scoped"
-       DMS module IS active (19 services). Wire the adapter.
-       Effort: 4-8 hours.
+DONE   TD-024  Sales DMS adapter: 3 TODOs wired
+       Fixed 2026-04-07: SalesDMSAdapter.ts now delegates to getDMSService():
+       - uploadDocument → dms.store()
+       - generatePdf → dms.store() with PDF metadata
+       - getDownloadUrl → dms.retrieve().upload_url
 
-OPEN   TD-025  Comms Hub: 22 TODO comments for unwired UI components
-       NotificationPreferences.tsx: "Wire to Supabase when notification preferences table is created"
-       TeamCollaboration.tsx: "Wire to Supabase when teams/comments tables are created"
-       EmailAnalytics.tsx: "Wire to Supabase when email analytics tables are created"
-       And 19 more.
-       Action: Create tables or remove placeholder UI.
-       Effort: 3-5 days.
+PARTIAL TD-025  Comms Hub: 14 TODO components (tables exist, wiring in progress)
+       Investigated 2026-04-07: 14 components (not 22) have TODO comments.
+       ALL required Supabase tables exist (created 2026-03-10).
+       Wiring in progress for: NotificationPreferences, EmailAnalytics,
+       TeamCollaboration, AssetLibrary, TemplateVersions, AuditLogsPage,
+       NotificationsPage, FeatureFlagsPage, ChannelPerformancePage,
+       ConversionsPage, AutomationPage, WebhooksPage, ProvidersPage, SmsPage.
 ```
 
 ---
@@ -146,24 +144,27 @@ OPEN   TD-030  AgentHub: 25 TODO comments in template files
        These are template files for generating new agents — TODOs are intentional scaffolding.
        Action: No action unless templates are being used to generate agents.
 
-OPEN   TD-031  OpenAPI YAML files contain hardcoded project ID
-       5 openapi.yaml files (signatures, portal, helpdesk, cmms, agents) reference
-       gwtzedkvcnnnlbeidzar.supabase.co as server URL.
-       Risk: Low — these are API spec docs, not runtime code.
-       Action: Replace with environment variable placeholder or parameterised URL if publishing specs.
-       Effort: 30 min.
+DONE   TD-031  OpenAPI YAML files: hardcoded project ID replaced
+       Fixed 2026-04-07: 5 openapi.yaml files (signatures, portal, helpdesk, cmms, agents)
+       updated to use {project-id} placeholder instead of gwtzedkvcnnnlbeidzar.
 
-OPEN   TD-032  CMMS module size: 1,827 files, 306K lines
-       Largest module by far. Contains DMS intelligence layer co-located at src/cmms/src/lib/dms/.
-       DMS services (18) already migrated to src/dms/ but agents remain in CMMS.
-       Action: Complete DMS extraction — move intelligence agents to src/dms/agents/.
-       Effort: 1 day.
+DONE   TD-032  DMS extraction from CMMS complete
+       Fixed 2026-04-07: DMS intelligence layer moved from src/cmms/src/lib/dms/ to
+       src/dms/intelligence/ (5 agents, eventBus, operationalMemory, supabaseDms, types).
+       All 4 agents updated to import from @/integrations/supabase/client instead of @cmms/lib/supabase.
+       Old CMMS path (src/cmms/src/lib/dms/index.ts) now re-exports from canonical location.
+       DMS services (DocumentIngestionService, DocumentApprovalService) updated to import from @/dms/intelligence.
+       src/dms/src/lib/index.ts updated to import from local intelligence dir.
 
-OPEN   TD-033  Cross-module imports in Portal
-       Portal imports from: @/sales, @/cmms, @/compliance, @/helpdesk, @/agents.
-       This is expected for a consumer module but creates tight coupling.
-       Action: Consider typed API boundaries (ports/adapters) for Portal ↔ module interfaces.
-       Effort: 2-3 weeks (architectural, not urgent).
+DONE   TD-033  Portal adapter layer created for cross-module imports
+       Fixed 2026-04-07: Created src/portal/adapters/ with 5 typed adapters:
+       - PortalSalesAdapter (AccountEngagement, Delivery)
+       - PortalLifecycleAdapter (Delegation, MagicLink, EverboardingTask types)
+       - PortalSignaturesAdapter (Signatory management)
+       - PortalHelpdeskAdapter (Ticket creation, KB categories)
+       - PortalComplianceAdapter (Audit log)
+       31 cross-module imports across 8 modules now have adapter boundaries.
+       New Portal code should import from @/portal/adapters/ instead of directly from modules.
 ```
 
 ---
@@ -210,6 +211,30 @@ CODE ORGANISATION (3 items):
 
 UI FIXES (1 item):
   Assets: CreateLocationDialog added — "Add Location" button was navigating to nonexistent route
+
+— SESSION 2026-04-07 (continued): Systematic tech debt resolution —
+
+EVENTBUS (4 items):
+  TD-010  Full audit: 100 events emitted, 88 orphaned. 3 missing subscribers wired.
+  TD-011  5 subscribed events audited. creative_assigned wired. 2 already working. 1 deferred.
+  TD-012  DMS EventBus bridge created (9 event types forwarded to main bus).
+  TD-021  EventBus payload types defined (20 types). 15 as-any casts removed from init files.
+
+MODULE WIRING (3 items):
+  TD-023  Compliance audience proximity: stub replaced with audience_frame_proximity query.
+  TD-024  Sales DMS adapter: 3 methods wired to getDMSService().
+  TD-025  Comms Hub: 14 components identified (all tables exist). Wiring in progress.
+
+CODE EXTRACTION (2 items):
+  TD-031  5 OpenAPI YAML files: hardcoded project ID replaced with {project-id} placeholder.
+  TD-032  DMS intelligence layer extracted from CMMS to src/dms/intelligence/.
+
+ARCHITECTURE (1 item):
+  TD-033  Portal adapter layer: 5 adapters created for 8 cross-module dependencies.
+
+TESTING (2 items):
+  TD-014  CMS tests found: 187 tests in tests/unit/cms/ (not missing).
+  TD-022  Baseline tests created for Portal, Helpdesk, Compliance modules.
 ```
 
 ---
