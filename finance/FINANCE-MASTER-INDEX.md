@@ -39,4 +39,5 @@ Run from repo root:
 
 - `pnpm typecheck`
 - `pnpm exec vitest run tests/unit/finance`
-- `rg "getOohSalesSchema" src/finance/services` — **CommissionService** and **InvoiceService** still import the Sales read helper (booking/schedule context); target zero after a dedicated read port or payload-only wiring (see CLAUDE.md §21 transition note).
+- `rg "getOohSalesSchema" src/finance/services` → **0** (Sales access via `financeSalesReadAdapter` only).
+- `rg "getOohSalesSchema" src/finance/adapters/financeSalesReadAdapter.ts` → **1** (expected).
