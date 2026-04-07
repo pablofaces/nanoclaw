@@ -37,6 +37,7 @@ Tenant 1 (next):            NOT YET — gate: different market, validates multi-
 EventBus coverage:          20/20 documented Sales events (SP-08; `sales.programmatic.win` live)
 pnpm typecheck:             PASSING
 Phase 2 complete. Next: operator 2 onboarding in a different market (CLAUDE.md §20.2).
+Finance module (P3-02b): InvoiceService + CommissionService migrated to ooh_finance. Sales retains transition views. See CLAUDE.md §21.
 ```
 
 ---
