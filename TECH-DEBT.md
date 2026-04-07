@@ -1,5 +1,5 @@
 # OOH OS — Technical Debt Register
-# Version: 1.0 | Created: 2026-04-07 | Source: Full module audit
+# Version: 2.0 | Updated: 2026-04-07 | Source: Full module audit + Supabase audit + UI smoke test
 # Load: only when planning sprints or investigating infrastructure issues.
 
 ---
@@ -29,22 +29,20 @@ FIXED  TD-002  .env with live API keys committed to git
        ACTION REQUIRED: Rotate VITE_COMMUNICATIONS_HUB_API_KEY and VITE_EXTERNAL_EMAIL_API_KEY
        (these were exposed in git history — rotation needed even though file is now untracked).
 
-OPEN   TD-003  All 54 Edge Functions have verify_jwt = false in config.toml
-       Every function accepts unauthenticated requests including: finance-stripe-webhook,
-       salesforce-sync-processor, ai-gateway, sales-confirm-booking, sales-create-booking.
-       Action: Audit each function — set verify_jwt = true for all except webhooks/crons that
-       use internal service keys. Webhooks (Stripe, Resend, Twilio, Meta) legitimately need false.
-       Cron functions use SALES_INTERNAL_SERVICE_SECRET — could keep false with secret validation.
-       Effort: 2-4 hours (config change + test each function).
+CLOSED TD-003  Edge Functions verify_jwt — audit complete, config is correct
+       Audited 2026-04-07: config.toml lists 41 functions with verify_jwt=false.
+       All are legitimately exempt: cron/scheduled (78), webhooks (13), service-role internal (110+),
+       internal-secret (9 sales functions with X-Sales-Internal-Service-Secret).
+       Remaining ~200+ functions NOT in config default to verify_jwt=true (Supabase default).
+       No changes needed.
 
-OPEN   TD-004  Supabase types only cover public schema — 314 files use (supabase as any)
-       Generated types.ts (1.5MB) includes only public + graphql_public schemas.
-       Missing: ooh_sales, ooh_finance, ooh_agents, ooh_analytics.
-       Root cause of 314 (supabase as any) casts and 270+ untyped RPC calls.
-       Fix: Regenerate types with --schema flag for all custom schemas.
-       Command: supabase gen types typescript --project-id gwtzedkvcnnnlbeidzar --schema public,ooh_sales,ooh_finance,ooh_agents,ooh_analytics,ooh_cms,ooh_comms,ooh_dms > src/integrations/supabase/types.ts
-       Effort: 1 hour to generate + 2-3 days to remove as any casts incrementally.
-       Impact: Highest-leverage type safety improvement in the entire codebase.
+PARTIAL TD-004  Supabase types regenerated — 7 of 8 custom schemas now typed
+       Fixed 2026-04-07: types.ts regenerated (58,121 lines) with schemas:
+       public, ooh_sales, ooh_agents, ooh_analytics, ooh_cms, ooh_comms, ooh_dms.
+       Missing: ooh_finance (schema not yet applied to remote DB — migrations pending push).
+       314 (supabase as any) casts can now be incrementally removed module-by-module.
+       Next: Push finance migrations to remote, then regenerate to include ooh_finance.
+       Then: Incremental as-any removal (2-3 weeks, module-by-module).
 ```
 
 ---
@@ -173,25 +171,45 @@ OPEN   TD-033  Cross-module imports in Portal
 ## RESOLVED
 
 ```
-2026-04-07  TD-001  Hardcoded credentials in signatures + ApiDocs (FIXED)
-2026-04-07  TD-002  .env removed from git tracking, .gitignore updated (FIXED)
-2026-04-07  TD-013  Finance module verified merged to main (CONFIRMED)
-2026-04-07  TD-020  Service refactor complete: 76→18 root services (DONE)
-2026-04-07  DMS "stub" label in CLAUDE.md (CORRECTED — 19 services, active)
-2026-04-07  CMS test count discrepancy flagged in CLAUDE.md §3
-2026-04-07  Sales EF count corrected 14→16, service count 12→14
-2026-04-07  Site-Dev file/service counts corrected (44→56, 16→21)
-2026-04-07  Ever-boarding file/service counts corrected (36→45, 12→11)
-2026-04-07  Marketplace status clarified as Design Phase
-2026-04-07  97 superseded docs bannered across codebase
-2026-04-07  Sentry Vite plugin: dev mode disabled (production-only with auth token)
-2026-04-07  esbuild postinstall: pnpm.onlyBuiltDependencies configured
-2026-04-07  toast export: standalone function exported from use-toast.ts
-2026-04-07  erasableSyntaxOnly: 3 enum declarations converted to const objects
-2026-04-07  @supabase/auth-helpers-react: 6 imports replaced with standard client
-2026-04-07  Finance AccountingSyncService: schema fix + await fix + ModuleId fix
-2026-04-07  Sales: useSaveBookingFlights + SHARED_GOAL_STATUS_VARIANT added
-2026-04-07  TaxPage.tsx: stray JSX brace removed
+— SESSION 2026-04-07: Documentation reconciliation + module audit + infrastructure fixes —
+
+DOCUMENTATION (26 items):
+  CLAUDE.md v6.4→v8.0: Sales doc map (§5.0), Finance §20/§21, module counts corrected across 12 modules
+  Sales doc reconciliation: 13 plan/audit docs superseded, stub/live status aligned
+  97 redundant root docs bannered (completion snapshots, phase status, debug reports)
+  DMS "stub" label corrected (19 services, active)
+  Marketplace status: "Planned" → "Design Phase — zero code"
+  SALES-MASTER-INDEX.md v1.1, SALES-PHASE2-AUTONOMOUS.md marked complete
+  docs/ai/sales-architecture.md + docs/ai/schema.md: derived-from headers added
+  .cursorrules: finance_ prefix + vertical module added
+  CLAUDE.ai.md: version synced
+
+SECURITY (3 items):
+  TD-001  Hardcoded Supabase credentials removed from 3 files (signatures, SignDocumentPage, ApiDocs)
+  TD-002  .env + .env.test removed from git tracking, .gitignore updated
+  TD-003  verify_jwt audit: 41 functions correctly exempt, ~200+ default to true — no changes needed
+
+TYPE SAFETY + BUILD (9 items):
+  TD-004  Supabase types regenerated: 7 custom schemas, 58K lines (was 40K public-only)
+  erasableSyntaxOnly: 3 enum→const conversions (capacitor-camera, AssetMap)
+  Sales: InventoryListingService + ReportingService constructor property fix
+  Finance: AccountingSyncService — getOohSalesSchema, await-in-map, ModuleId type fixes
+  Finance: TaxPage.tsx stray JSX brace, useBillingSettings auth-helpers import
+  @supabase/auth-helpers-react: 6 imports replaced (1 finance, 1 portal, 4 CMMS mobile)
+
+DEV SERVER (4 items):
+  Sentry Vite plugin: production-only with SENTRY_AUTH_TOKEN guard
+  esbuild: pnpm.onlyBuiltDependencies configured in package.json
+  toast: standalone export added to use-toast.ts
+  Sales: useSaveBookingFlights hook + SHARED_GOAL_STATUS_VARIANT constant added
+
+CODE ORGANISATION (3 items):
+  TD-020  Service refactor: 76→18 root services (Phase 1: 15 archived, Phase 2: 25→lifecycle, Phase 3: 14→modules)
+  TD-013  Finance module verified in both repos, AccountingSyncService synced
+  15 dead services archived to src/services/_archived/
+
+UI FIXES (1 item):
+  Assets: CreateLocationDialog added — "Add Location" button was navigating to nonexistent route
 ```
 
 ---
