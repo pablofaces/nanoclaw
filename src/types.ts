@@ -66,6 +66,16 @@ export interface ScheduledTask {
   last_result: string | null;
   status: 'active' | 'paused' | 'completed';
   created_at: string;
+  /**
+   * Optional model override (3-tier strategy). `claude-haiku-4-5` for
+   * cheap monitor probes, `claude-sonnet-4-6` for summaries,
+   * `claude-opus-4-7` for heavy work. NULL = SDK default.
+   */
+  model: string | null;
+  /**
+   * Optional reasoning-effort hint. NULL = SDK default.
+   */
+  effort: 'low' | 'medium' | 'high' | 'xhigh' | null;
 }
 
 export interface TaskRunLog {

@@ -27,6 +27,20 @@ interface ContainerInput {
   isMain: boolean;
   isScheduledTask?: boolean;
   assistantName?: string;
+  /**
+   * Optional model override. When omitted, the SDK uses its default
+   * (typically inherited from the host's `~/.claude/settings.json` via the
+   * OneCLI credential proxy). Supply per-task to tier model cost — e.g.
+   * `claude-haiku-4-5` for repeating monitor probes, `claude-sonnet-4-6`
+   * for chat/summary, `claude-opus-4-7` for sprint executor work.
+   */
+  model?: string;
+  /**
+   * Optional reasoning-effort hint. Passed to the SDK as `effort`. Values
+   * commonly used: `low` (cheap monitors), `medium` (chat/summary), `high`
+   * or `xhigh` (sprint work). Omitted = SDK default.
+   */
+  effort?: 'low' | 'medium' | 'high' | 'xhigh';
 }
 
 interface ContainerOutput {
@@ -389,6 +403,15 @@ async function runQuery(
     log(`Additional directories: ${extraDirs.join(', ')}`);
   }
 
+  // Per-task model + effort overrides (3-tier model strategy).
+  // When unset the SDK falls back to its own defaults — preserving existing
+  // task behaviour. Set per scheduled_task or per @Kai chat invocation.
+  const modelOverride = containerInput.model;
+  const effortOverride = containerInput.effort;
+  if (modelOverride) {
+    log(`Model override: ${modelOverride}${effortOverride ? ` (effort=${effortOverride})` : ''}`);
+  }
+
   for await (const message of query({
     prompt: stream,
     options: {
@@ -396,6 +419,8 @@ async function runQuery(
       additionalDirectories: extraDirs.length > 0 ? extraDirs : undefined,
       resume: sessionId,
       resumeSessionAt: resumeAt,
+      ...(modelOverride ? { model: modelOverride } : {}),
+      ...(effortOverride ? { effort: effortOverride } : {}),
       systemPrompt: globalClaudeMd
         ? { type: 'preset' as const, preset: 'claude_code' as const, append: globalClaudeMd }
         : undefined,
