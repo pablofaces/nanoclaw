@@ -42,6 +42,22 @@ export interface ContainerInput {
   isMain: boolean;
   isScheduledTask?: boolean;
   assistantName?: string;
+  /**
+   * Optional model override forwarded into the container's `query()` call.
+   * Used by the 3-tier model strategy:
+   *   - `claude-haiku-4-5` for cheap repeating monitor tasks (CI watchdog,
+   *     migration check)
+   *   - `claude-sonnet-4-6` for chat replies + summaries
+   *   - `claude-opus-4-7` for sprint executor work (default)
+   * When omitted the container uses the SDK default.
+   */
+  model?: string;
+  /**
+   * Optional reasoning-effort hint. `low` for monitors, `medium` for chat,
+   * `high`/`xhigh` for sprint executor work. When omitted the SDK default
+   * applies.
+   */
+  effort?: 'low' | 'medium' | 'high' | 'xhigh';
 }
 
 export interface ContainerOutput {

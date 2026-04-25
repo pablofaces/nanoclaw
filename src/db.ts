@@ -93,6 +93,21 @@ function createSchema(database: Database.Database): void {
     /* column already exists */
   }
 
+  // 3-tier model strategy (2026-04-25): allow per-task model + effort
+  // overrides so cheap monitor tasks (CI watchdog, migration check) run on
+  // Haiku, summaries on Sonnet, sprint executor work on Opus. NULL = SDK
+  // default.
+  try {
+    database.exec(`ALTER TABLE scheduled_tasks ADD COLUMN model TEXT`);
+  } catch {
+    /* column already exists */
+  }
+  try {
+    database.exec(`ALTER TABLE scheduled_tasks ADD COLUMN effort TEXT`);
+  } catch {
+    /* column already exists */
+  }
+
   // Add is_bot_message column if it doesn't exist (migration for existing DBs)
   try {
     database.exec(

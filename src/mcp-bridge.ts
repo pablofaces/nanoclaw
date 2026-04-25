@@ -2,8 +2,9 @@
 /**
  * NanoClaw MCP Bridge
  *
- * Exposes NanoClaw's task status over MCP so Cursor (or any MCP client)
- * can poll for results without filesystem access.
+ * Exposes NanoClaw's task status over MCP so any MCP-compatible client
+ * (Claude Code, Claude Desktop, third-party MCP hosts) can poll for
+ * results without filesystem access.
  *
  * Tools:
  *   get_result   — reads ~/nanoclaw/status.json and returns it
@@ -12,7 +13,8 @@
  * Usage (stdio transport):
  *   node dist/mcp-bridge.js
  *
- * Wire into Cursor's mcp.json as a local server:
+ * Wire into your MCP host's config (e.g. Claude Code's mcp.json) as a
+ * local stdio server:
  *   "nanoclaw-bridge": { "command": "node", "args": ["/path/to/dist/mcp-bridge.js"] }
  */
 

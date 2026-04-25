@@ -24,13 +24,10 @@ const HOST_COMMAND_ALLOWLIST: string[][] = [
 ];
 
 // Named aliases — single-word shortcuts that expand to a full command.
-const HOST_COMMAND_ALIASES: Record<string, string[]> = {
-  'sync-cursor-plan': [
-    'cp',
-    '/Users/office/projects/everboarding/nanoclaw/groups/telegram_ooh-os-group/nanoclaw/cursor-dev-plan.json',
-    '/Users/office/projects/everboarding/nanoclaw/cursor-dev-plan.json',
-  ],
-};
+// (Reserved for future use; the historic `sync-cursor-plan` alias was
+// removed 2026-04-25 — operator no longer uses Cursor as an authoring
+// tool, so the plan-handover file no longer needs syncing.)
+const HOST_COMMAND_ALIASES: Record<string, string[]> = {};
 
 function resolveHostCommand(args: string[]): string[] {
   if (args.length === 1 && args[0] in HOST_COMMAND_ALIASES) {
